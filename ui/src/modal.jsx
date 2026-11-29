@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
+import { X } from "lucide-react";
+import { useTranslation } from "./interface-language.mjs";
 
 export function Modal({ title, children, onClose, wide = false, footer, anchor }) {
+  const tr = useTranslation();
   const panel = useRef(),
     closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -37,10 +40,15 @@ export function Modal({ title, children, onClose, wide = false, footer, anchor }
   }, [anchor]);
   useEffect(() => {
     const previous = anchor || document.activeElement;
-    const first = panel.current.querySelector(
-      "input:not([disabled]),button:not([disabled]),select:not([disabled])",
-    );
-    first?.focus();
+    const current = panel.current;
+    const focusTarget =
+      (current.contains(document.activeElement) ? document.activeElement : null) ||
+      current.querySelector("[autofocus]:not([disabled])") ||
+      current.querySelector(
+        ':scope > :not(.modal-head) :is(input,textarea,select,button,[tabindex]):not([disabled]):not([tabindex="-1"])',
+      ) ||
+      current.querySelector("input:not([disabled]),button:not([disabled]),select:not([disabled])");
+    focusTarget?.focus();
     const key = (e) => {
       if (
         [...document.querySelectorAll('[role="dialog"]')].at(-1) !==
@@ -97,17 +105,17 @@ export function Modal({ title, children, onClose, wide = false, footer, anchor }
         className={`modal ${wide ? "wide" : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={tr(title)}
       >
         <header className="modal-head">
-          <h2>{title}</h2>
+          <h2>{tr(title)}</h2>
           {onClose && (
             <button
               className="icon-button close-modal"
-              aria-label="关闭面板"
+              aria-label={tr("关闭面板")}
               onClick={onClose}
             >
-              ×
+              <X size={17} />
             </button>
           )}
         </header>

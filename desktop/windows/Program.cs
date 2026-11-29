@@ -14,6 +14,16 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args is ["--install-update"]) return UpdateInstaller.Run().GetAwaiter().GetResult();
+        if (args is ["--cli-update"])
+        {
+            try
+            {
+                var profileKey = InstanceKey();
+                using var cliMutex = new Mutex(true, @"Local\Cage-" + profileKey, out bool ownsDesktop);
+                return CliUpdatePipe.Start(profileKey, ownsDesktop).GetAwaiter().GetResult();
+            }
+            catch (Exception error) { return CliUpdate.Failure(Console.OpenStandardOutput(), error.Message).GetAwaiter().GetResult(); }
+        }
         if (args is ["--smoke-test", var output] && Path.IsPathFullyQualified(output))
         {
             SmokeOutput = output;
@@ -28,13 +38,13 @@ internal static class Program
         };
         TaskScheduler.UnobservedTaskException += (_, e) => _ = Backend.Report(e.Exception.ToString());
         ApplicationConfiguration.Initialize();
+        InterfaceLanguage.Refresh().GetAwaiter().GetResult();
         if (RuntimeInformation.OSArchitecture != Architecture.X64 || Environment.OSVersion.Version.Build < 19045)
         {
-            MessageBox.Show("Cage 需要 Windows 10 22H2（19045）或 Windows 11，x64（Intel/AMD）系统。", "Cage");
+            MessageBox.Show(InterfaceLanguage.Text("Cage 需要 Windows 10 22H2（19045）或 Windows 11，x64（Intel/AMD）系统。"), "Cage");
             return 1;
         }
-        var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sid + "\0" + Path.GetFullPath(Backend.Root).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant())))[..24];
+        var key = InstanceKey();
         using var mutex = new Mutex(true, @"Local\Cage-" + key, out var owner);
         if (!owner)
         {
@@ -44,8 +54,8 @@ internal static class Program
                 using var client = new NamedPipeClientStream(".", "Cage-" + key, PipeDirection.Out, PipeOptions.CurrentUserOnly);
                 client.Connect(3000); client.WriteByte(1);
             }
-            catch (IOException) { MessageBox.Show("Cage 已在运行，但窗口暂时无法唤起。请从任务栏打开 Cage。", "Cage"); }
-            catch (TimeoutException) { MessageBox.Show("Cage 正在启动，请稍候。", "Cage"); }
+            catch (IOException) { MessageBox.Show(InterfaceLanguage.Text("Cage 已在运行，但窗口暂时无法唤起。请从任务栏打开 Cage。"), "Cage"); }
+            catch (TimeoutException) { MessageBox.Show(InterfaceLanguage.Text("Cage 正在启动，请稍候。"), "Cage"); }
             return 0;
         }
         using var form = new MainWindow();
@@ -67,6 +77,8 @@ internal static class Program
                 catch (IOException) { }
             }
         });
+        // The wake pipe remains available while a terminal downloads an update.
+        form.Shown += (_, _) => _ = Task.Run(() => CliUpdatePipe.Serve(key, form.RunCLIUpdate, cancellation.Token));
         Application.Run(form); cancellation.Cancel();
         if (SmokeOutput == null) return 0;
         try
@@ -75,5 +87,11 @@ internal static class Program
             return report.RootElement.TryGetProperty("success", out var success) && success.ValueKind == JsonValueKind.True ? 0 : 1;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return 1; }
+    }
+
+    private static string InstanceKey()
+    {
+        var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sid + "\0" + Path.GetFullPath(Backend.Root).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant())))[..24];
     }
 }

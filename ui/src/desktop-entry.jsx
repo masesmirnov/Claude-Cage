@@ -7,8 +7,14 @@ import { native } from "./api";
 import { WindowControls } from "./window-controls";
 import "./style.css";
 import { IconHints } from "./icon-hints.jsx";
+import { useTranslation } from "./interface-language.mjs";
 
 const Workbench = lazy(() => import("./main.jsx"));
+
+function WorkbenchLoading() {
+  const tr = useTranslation();
+  return <div className="client-loading" role="status">{tr("正在打开工作台…")}</div>;
+}
 
 installDiagnostics();
 // Keep the native menu usable while the workbench is loading or disconnected.
@@ -23,11 +29,7 @@ createRoot(document.getElementById("root")).render(
       <IconHints />
       <ClientRoot>
         <Suspense
-          fallback={
-            <div className="client-loading" role="status">
-              Opening the workbench…
-            </div>
-          }
+          fallback={<WorkbenchLoading />}
         >
           <Workbench />
         </Suspense>

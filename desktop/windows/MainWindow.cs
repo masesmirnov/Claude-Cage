@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -8,27 +9,37 @@ internal sealed class MainWindow : Form
 {
     private WebView2 web = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly NativeInput nativeInput;
-    private readonly Label message = new() { AutoSize = true, MaximumSize = new Size(720, 0), Text = "正在启动 Cage 工作台…", Margin = new Padding(12) };
+    private readonly Label message = new() { AutoSize = true, MaximumSize = new Size(720, 0), Text = InterfaceLanguage.Text("正在启动 Cage 工作台…"), Margin = new Padding(12) };
     private readonly FlowLayoutPanel status = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(48), WrapContents = false };
-    private readonly Button retry = new() { Text = "重试连接", AutoSize = true, Visible = false };
-    private readonly Button existing = new() { Text = "打开现有环境保存文件", AutoSize = true, Visible = false };
-    private readonly Button complete = new() { Text = "保存后停止环境并完成更新", AutoSize = true, Visible = false };
+    private readonly Button retry = new() { Text = InterfaceLanguage.Text("重试连接"), AutoSize = true, Visible = false };
+    private readonly Button existing = new() { Text = InterfaceLanguage.Text("打开现有环境保存文件"), AutoSize = true, Visible = false };
+    private readonly Button complete = new() { Text = InterfaceLanguage.Text("保存后停止环境并完成更新"), AutoSize = true, Visible = false };
     private readonly NotifyIcon tray;
     private readonly AppUpdater updater;
     private int expectedPort;
-    private bool controllerNeedsUpdate, allowQuit, bootstrapping, webFailed;
+    private bool controllerNeedsUpdate, allowQuit, bootstrapping, initializing, webFailed, quitProbeInFlight;
     private bool completingSmoke;
+    // Bridge requests still running on the UI thread, such as refreshSession's "desktop".
+    private int nativeRequests;
     private string smokePhase = "starting";
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<string, (string[] Paths, DateTime Expires)> fileSelections = new();
+    private (string TerminalID, string ConnectionID)? pendingNotification;
+    // The tray balloon reports clicks without saying which balloon was clicked.
+    // Once two targets are outstanding, a click only brings Cage forward.
+    private bool pendingNotificationAmbiguous;
 
     public MainWindow()
     {
         nativeInput = new NativeInput(value => Script("window.dispatchEvent(new CustomEvent('cage-native-input',{detail:" + JsonSerializer.Serialize(value) + "}));"));
-        Deactivate += (_, _) => Script("window.dispatchEvent(new Event('cage-window-deactivated'));");
+        Activated += (_, _) => PublishFocus(true);
+        Deactivate += (_, _) => { PublishFocus(false); Script("window.dispatchEvent(new Event('cage-window-deactivated'));"); };
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96);
         Text = "Cage";
-        StartPosition = FormStartPosition.CenterScreen; BackColor = Color.FromArgb(247, 247, 247);
+        chrome = WindowChrome.SystemDefault();
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = chrome.Background;
+        message.ForeColor = chrome.Foreground;
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
         status.Controls.AddRange([message, retry, existing, complete]);
         Controls.Add(web); Controls.Add(status);
@@ -41,15 +52,31 @@ internal sealed class MainWindow : Form
             if (ConfirmStop()) await Bootstrap("--complete-update");
         };
         var trayMenu = new TrayMenu();
-        trayMenu.Items.Add("打开 Cage", null, (_, _) => RestoreWindow());
-        trayMenu.Items.Add("检查应用更新…", null, (_, _) => updater!.Handle("check"));
-        trayMenu.Items.Add("关于 Cage", null, (_, _) => MessageBox.Show(this, $"Cage {AppUpdater.Version}\n本机隔离编码工作区", "关于 Cage"));
+        AddTrayItem("打开 Cage", TrayIconKind.Open, (_, _) => RestoreWindow());
+        AddTrayItem("重新加载界面", TrayIconKind.CheckUpdates, async (_, _) => await ReloadWorkbench());
+        AddTrayItem("检查应用更新…", TrayIconKind.CheckUpdates, (_, _) => updater!.Handle("check"));
+        AddTrayItem("关于 Cage", TrayIconKind.About, (_, _) => MessageBox.Show(this,
+            $"Cage {AppUpdater.Version}\n" + InterfaceLanguage.Text("本机隔离编码工作区"),
+            InterfaceLanguage.Text("关于 Cage")));
         trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("退出 Cage…", null, (_, _) => RequestQuit());
-        trayMenu.Opening += (_, _) => (chrome ?? new WindowChrome(BackColor, ForeColor, false)).ApplyMenu(trayMenu);
+        AddTrayItem("退出 Cage…", TrayIconKind.Quit, async (_, _) => await RequestQuit(), destructive: true);
+        trayMenu.Opening += (_, _) => {
+            foreach (ToolStripItem item in trayMenu.Items)
+                if (item.Tag is TrayItemMetadata meta) item.Text = InterfaceLanguage.Text(meta.SourceKey);
+            (chrome ?? WindowChrome.SystemDefault()).ApplyMenu(trayMenu);
+        };
         tray = new NotifyIcon { Icon = Icon, Text = "Cage", Visible = true, ContextMenuStrip = trayMenu };
         tray.DoubleClick += (_, _) => RestoreWindow();
-        updater = new AppUpdater(PublishUpdate, () => { allowQuit = true; Close(); }, () => _ = Bootstrap());
+        tray.BalloonTipClicked += (_, _) => {
+            RestoreWindow();
+            var target = pendingNotification;
+            var ambiguous = pendingNotificationAmbiguous;
+            pendingNotification = null;
+            pendingNotificationAmbiguous = false;
+            if (!ambiguous && target != null && target.Value.TerminalID.Length > 0)
+                Script("window.dispatchEvent(new CustomEvent('cage-notification-click',{detail:" + JsonSerializer.Serialize(new { terminal_id = target.Value.TerminalID, connection_id = target.Value.ConnectionID }) + "}));");
+        };
+        updater = new AppUpdater(PublishUpdate, () => { allowQuit = true; Close(); }, () => _ = Bootstrap(), report: message => _ = Backend.Report(message));
         Shown += async (_, _) => {
             if (Program.SmokeOutput != null) _ = SmokeDeadline();
             await Initialize();
@@ -61,6 +88,9 @@ internal sealed class MainWindow : Form
             if (!allowQuit && e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)) { e.Cancel = true; Hide(); }
         };
         FormClosed += (_, _) => { lifetime.Cancel(); updater.Dispose(); tray.Dispose(); trayMenu.Dispose(); web.Dispose(); };
+        void AddTrayItem(string source, TrayIconKind icon, EventHandler action, bool destructive = false) =>
+            trayMenu.Items.Add(InterfaceLanguage.Text(source), null, action).Tag =
+                new TrayItemMetadata(source, icon, destructive);
     }
 
     protected override void OnLoad(EventArgs e)
@@ -105,6 +135,7 @@ internal sealed class MainWindow : Form
     }
 
     private WindowChrome? chrome;
+    private bool hasWorkbenchAppearance;
 
     private void ApplyWindowChrome()
     {
@@ -123,6 +154,12 @@ internal sealed class MainWindow : Form
     protected override void OnSystemColorsChanged(EventArgs e)
     {
         base.OnSystemColorsChanged(e);
+        if (!hasWorkbenchAppearance)
+        {
+            chrome = WindowChrome.SystemDefault();
+            BackColor = chrome.Background;
+            message.ForeColor = chrome.Foreground;
+        }
         ApplyWindowChrome();
     }
 
@@ -146,18 +183,65 @@ internal sealed class MainWindow : Form
     }
 
     private bool ConfirmStop() => MessageBox.Show(this,
-        "请先保存编辑器中的文件并结束正在运行的工作。继续后 Cage 会停止环境、安装已验证的更新并重新启动。",
-        "保存并停止环境后安装重启", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK;
+        InterfaceLanguage.Text("请先保存编辑器中的文件并结束正在运行的工作。继续后 Cage 会停止环境、安装已验证的更新并重新启动。"),
+        InterfaceLanguage.Text("保存并停止环境后安装重启"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK;
 
     public void RestoreWindow() { Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); PublishVisibility(); }
-    private void RequestQuit()
+    private async Task ReloadWorkbench()
     {
         RestoreWindow();
-        if (web.Visible) Action("quit");
-        else { allowQuit = true; Close(); }
+        if (initializing || bootstrapping) return;
+        _ = Backend.Report("Reloading workbench WebView");
+        if (controllerNeedsUpdate) await Initialize(true, "--existing");
+        else await Initialize(true);
+    }
+    private async Task RequestQuit()
+    {
+        RestoreWindow();
+        if (!web.Visible || web.IsDisposed || web.CoreWebView2 == null || webFailed)
+        {
+            allowQuit = true; Close(); return;
+        }
+        if (quitProbeInFlight) return;
+        quitProbeInFlight = true;
+        var probedWeb = web;
+        try
+        {
+            var probe = probedWeb.ExecuteScriptAsync("typeof window.cageNativeAction === 'function' ? (window.cageNativeAction('quit'), true) : false");
+            _ = probe.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            var completed = await Task.WhenAny(probe, Task.Delay(TimeSpan.FromMilliseconds(1500), lifetime.Token));
+            if (allowQuit || IsDisposed || !ReferenceEquals(web, probedWeb)) return;
+            if (completed == probe)
+            {
+                var result = await probe;
+                if (result == "true") return;
+                _ = Backend.Report("Workbench quit handoff returned " + result + "; closing desktop window");
+            }
+            else
+            {
+                _ = Backend.Report("Workbench did not respond to quit request within 1.5s; closing desktop window");
+            }
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException or OperationCanceledException)
+        {
+            if (allowQuit || IsDisposed || !ReferenceEquals(web, probedWeb)) return;
+            _ = Backend.Report("Workbench quit handoff failed: " + error.Message);
+        }
+        finally { quitProbeInFlight = false; }
+        allowQuit = true;
+        Close();
     }
     private void Action(string name) => Script("window.cageNativeAction?.(" + JsonSerializer.Serialize(name) + ")");
-    private void PublishVisibility() => Script($"window.cageWindowVisible = {(Visible && WindowState != FormWindowState.Minimized ? "true" : "false")}; window.cageWindowControls = {(customFrame ? "true" : "false")}; window.cageWindowMaximized = {(WindowState == FormWindowState.Maximized ? "true" : "false")}; window.dispatchEvent(new Event('cage-window-visibility'));");
+    private void PublishFocus(bool focused) => Script($"window.cageWindowFocused = {(focused ? "true" : "false")}; window.dispatchEvent(new Event('cage-window-focus'));");
+    private void PublishVisibility()
+    {
+        var visible = Visible && WindowState != FormWindowState.Minimized;
+        Script($"window.cageWindowVisible = {(visible ? "true" : "false")}; window.cageWindowControls = {(customFrame ? "true" : "false")}; window.cageWindowMaximized = {(WindowState == FormWindowState.Maximized ? "true" : "false")}; window.dispatchEvent(new Event('cage-window-visibility'));");
+        PublishFocus(visible && Form.ActiveForm == this);
+    }
+    internal Task<int> RunCLIUpdate(Stream stream, UpdateClients clients, CancellationToken lifetime) =>
+        InvokeAsync<int>(async token => await updater.RunCLI(stream, stream, clients, token), lifetime);
+
     private void PublishUpdate(Dictionary<string, object?> state) {
         if (state.TryGetValue("phase", out var phase) && phase as string == "failed") _ = Backend.Report("App update failed: " + state.GetValueOrDefault("message"));
         Script("window.dispatchEvent(new CustomEvent('cage-app-update',{detail:" + JsonSerializer.Serialize(state) + "}));");
@@ -175,14 +259,19 @@ internal sealed class MainWindow : Form
         message.Text = text; status.Show(); status.BringToFront(); retry.Show(); web.Hide();
     }
 
-    private async Task Initialize(bool recreate = false)
+    private async Task Initialize(bool recreate = false, params string[] bootstrapOptions)
     {
+        if (initializing) return;
+        initializing = true;
         smokePhase = "initializing_webview";
         retry.Enabled = false;
         try
         {
             if (recreate)
             {
+                message.Text = InterfaceLanguage.Text("正在启动 Cage 工作台…");
+                status.Show(); status.BringToFront();
+                retry.Hide(); existing.Hide(); complete.Hide();
                 Controls.Remove(web); web.Dispose();
                 web = new WebView2 { Dock = DockStyle.Fill, Visible = false };
                 Controls.Add(web); status.BringToFront();
@@ -199,33 +288,38 @@ internal sealed class MainWindow : Form
             core.NavigationStarting += (_, e) => { if (!UpdatePolicy.IsWorkbench(e.Uri, expectedPort)) e.Cancel = true; };
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.DownloadStarting += (_, e) => e.Cancel = true;
-            core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.PermissionRequested += (_, e) => {
+                e.State = e.PermissionKind == CoreWebView2PermissionKind.Microphone &&
+                    UpdatePolicy.AllowMicrophonePermission(e.Uri, expectedPort)
+                    ? CoreWebView2PermissionState.Allow
+                    : CoreWebView2PermissionState.Deny;
+            };
             core.WebMessageReceived += Receive;
-            core.ProcessFailed += (_, _) => { webFailed = true; Error("工作台显示进程已退出。后台任务保留，可重试连接。"); };
+            core.ProcessFailed += (_, _) => { webFailed = true; Error(InterfaceLanguage.Text("工作台显示进程已退出。后台任务保留，可重试连接。")); };
             core.NavigationCompleted += (_, e) => {
                 if (!e.IsSuccess) {
-                    var reason = e.WebErrorStatus.ToString() switch {
-                        "Timeout" => "等待本机后台响应超时",
-                        "CannotConnect" => "本机后台没有接受连接，可能尚未启动或已经退出",
-                        "ConnectionAborted" or "ConnectionReset" => "本机工作台连接在加载完成前中断",
-                        _ => "内置网页组件未能加载本机工作台（错误类型 " + e.WebErrorStatus + "）",
-                    };
-                    Error("打开工作台失败：" + reason + "。请点击“重试连接”；仍失败时请保留此错误提示并反馈给维护者。后台任务不会因此自动结束。"); return;
+                    if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                    Error(e.WebErrorStatus.ToString() switch {
+                        "Timeout" => InterfaceLanguage.Text("打开工作台失败：等待本机后台响应超时。请点击“重试连接”；仍失败时请保留此错误提示并反馈给维护者。后台任务不会因此自动结束。"),
+                        "CannotConnect" => InterfaceLanguage.Text("打开工作台失败：本机后台没有接受连接，可能尚未启动或已经退出。请点击“重试连接”；仍失败时请保留此错误提示并反馈给维护者。后台任务不会因此自动结束。"),
+                        "ConnectionAborted" or "ConnectionReset" => InterfaceLanguage.Text("打开工作台失败：本机工作台连接在加载完成前中断。请点击“重试连接”；仍失败时请保留此错误提示并反馈给维护者。后台任务不会因此自动结束。"),
+                        _ => InterfaceLanguage.Format("打开工作台失败：内置网页组件未能加载本机工作台（错误代码 {0}）。请点击“重试连接”；仍失败时请保留此错误提示并反馈给维护者。后台任务不会因此自动结束。", e.WebErrorStatus.ToString()),
+                    }); return;
                 }
                 status.Hide(); web.Show(); web.Focus(); UpdateFrame(); PublishVisibility();
             };
             await core.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
             if (Program.SmokeOutput != null) await core.AddScriptToExecuteOnDocumentCreatedAsync(SmokeDiagnosticsScript);
             webFailed = false;
-            await Bootstrap();
+            await Bootstrap(bootstrapOptions);
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            Error("缺少 Microsoft Edge WebView2 Runtime。请运行 Cage 安装程序安装随附运行时后重试。");
+            Error(InterfaceLanguage.Text("缺少 Microsoft Edge WebView2 Runtime。请运行 Cage 安装程序安装随附运行时后重试。"));
             webFailed = true;
         }
-        catch (Exception error) { webFailed = true; Error("无法初始化工作台：" + error.Message); }
-        finally { retry.Enabled = true; }
+        catch (Exception error) { webFailed = true; Error(InterfaceLanguage.Format("无法初始化工作台：{0}", error.Message)); }
+        finally { initializing = false; retry.Enabled = true; }
     }
 
     private async Task SmokeDeadline()
@@ -238,6 +332,10 @@ internal sealed class MainWindow : Form
     {
         if (Program.SmokeOutput == null || completingSmoke) return;
         completingSmoke = true;
+        // Navigation hides the status panel but keeps its last text. Report it
+        // only while visible, so a recovered error never enters a success report.
+        // A hidden window hides every child, so keep the old text there.
+        var nativeStatus = status.Visible || !Visible ? message.Text : "";
         JsonElement? page = null;
         var pageURL = web.Source?.GetLeftPart(UriPartial.Path);
         var environment = web.CoreWebView2?.Environment;
@@ -262,6 +360,12 @@ internal sealed class MainWindow : Form
                 }
                 catch (Exception error) { errors.Add("无法保存工作台画面：" + error.Message); }
             }
+            // The page can still refresh its session through the bridge, which runs
+            // "desktop" and may start a new connection service while prepare-update
+            // retires the old one. New requests are refused once completingSmoke is
+            // set; let the ones already running finish first.
+            if (nativeBridgeReady) smokePhase = "waiting_native_requests";
+            while (nativeRequests > 0) await Task.Delay(50, shutdown.Token);
             var controllers = Backend.CaptureSmokeControllers();
             try
             {
@@ -280,9 +384,13 @@ internal sealed class MainWindow : Form
         }
         catch (Exception error) { errors.Add(error.Message); }
         // WebView2 releases its processes asynchronously after Dispose. Its
-        // browser can retain the app's working directory until this event.
+        // browser can retain the app's working directory until this event,
+        // though the exit event can race with Dispose() or be missed if the
+        // browser process already exited. Wait on both the event and the OS
+        // process handle so an already-exited browser never fails the smoke run.
         if (environment != null)
         {
+            var browserPid = web.CoreWebView2?.BrowserProcessId ?? 0u;
             var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void BrowserExited(object? sender, CoreWebView2BrowserProcessExitedEventArgs args) => exited.TrySetResult();
             environment.BrowserProcessExited += BrowserExited;
@@ -290,7 +398,26 @@ internal sealed class MainWindow : Form
             {
                 if (nativeBridgeReady && errors.Count == 0) smokePhase = "stopping_browser";
                 web.Dispose();
-                await exited.Task.WaitAsync(shutdown.Token);
+                Process? browserProcess = null;
+                if (browserPid != 0)
+                {
+                    try { browserProcess = Process.GetProcessById((int)browserPid); }
+                    catch (ArgumentException) { exited.TrySetResult(); }
+                    catch (InvalidOperationException) { exited.TrySetResult(); }
+                }
+                try
+                {
+                    if (browserProcess == null)
+                    {
+                        await exited.Task.WaitAsync(shutdown.Token);
+                    }
+                    else if (!browserProcess.HasExited)
+                    {
+                        var completed = await Task.WhenAny(exited.Task, browserProcess.WaitForExitAsync(shutdown.Token)).WaitAsync(shutdown.Token);
+                        await completed;
+                    }
+                }
+                finally { browserProcess?.Dispose(); }
             }
             catch (Exception error) { errors.Add("自检浏览器尚未退出：" + error.Message); }
             finally { environment.BrowserProcessExited -= BrowserExited; }
@@ -300,7 +427,7 @@ internal sealed class MainWindow : Form
             if (nativeBridgeReady && errors.Count == 0) smokePhase = "completed";
             File.WriteAllText(Program.SmokeOutput, JsonSerializer.Serialize(new {
                 success = nativeBridgeReady && errors.Count == 0, nativeBridgeReady, version = AppUpdater.Version,
-                phase = smokePhase, nativeStatus = message.Text, prepareExit, prepareStatus, prepareMessage, errors, page,
+                phase = smokePhase, nativeStatus, prepareExit, prepareStatus, prepareMessage, errors, page,
                 pageURL, webviewVersion,
                 windowBounds = Bounds, workingArea = Screen.FromHandle(Handle).WorkingArea, deviceDpi = DeviceDpi,
                 nativeMenuBar = MainMenuStrip != null,
@@ -314,14 +441,15 @@ internal sealed class MainWindow : Form
     {
         if (bootstrapping || web.CoreWebView2 == null) return;
         bootstrapping = true;
-        message.Text = "正在连接 Cage 工作台…"; status.Show(); status.BringToFront();
+        message.Text = InterfaceLanguage.Text("正在连接 Cage 工作台…"); status.Show(); status.BringToFront();
         retry.Hide(); existing.Hide(); complete.Hide();
         try
         {
             smokePhase = "starting_backend";
-            var (exit, data) = await Backend.Json(["desktop", "--json", ..options], lifetime.Token);
+            TimeSpan? deadline = options.Contains("--complete-update") ? Backend.UpdateStopDeadline : null;
+            var (exit, data) = await Backend.Json(["desktop", "--json", ..options], lifetime.Token, deadline);
             smokePhase = "backend_returned";
-            if (exit != 0) throw new IOException(data.Text("message") is { Length: > 0 } detail ? detail : "工作台未能启动");
+            if (exit != 0) throw new IOException(data.Text("message") is { Length: > 0 } detail ? detail : InterfaceLanguage.Text("工作台未能启动"));
             controllerNeedsUpdate = data.Text("status") != "ready";
             if (data.Text("status") == "upgrade_pending")
             {
@@ -329,27 +457,27 @@ internal sealed class MainWindow : Form
             }
             var entry = UpdatePolicy.Entry(data.Text("url")); expectedPort = entry.Port;
             smokePhase = "loading_workbench";
-            Text = controllerNeedsUpdate ? "Cage（更新待完成）" : "Cage";
+            Text = controllerNeedsUpdate ? InterfaceLanguage.Text("Cage（更新待完成）") : "Cage";
             web.CoreWebView2.Navigate(entry.AbsoluteUri);
         }
-        catch (OperationCanceledException) { if (!lifetime.IsCancellationRequested) Error("启动工作台失败：等待本机后台响应超时。请点击“重试连接”；仍失败时请保留此提示并反馈给维护者。"); }
+        catch (OperationCanceledException) { if (!lifetime.IsCancellationRequested) Error(InterfaceLanguage.Text("启动工作台失败：等待本机后台响应超时。请点击“重试连接”；仍失败时请保留此提示并反馈给维护者。")); }
         catch (Exception error) {
             _ = Backend.Report("Workbench startup failed: " + error);
-            Error(error.Message.Any(c => c is >= '\u4E00' and <= '\u9FFF') ? error.Message : "启动工作台失败：本机后台未返回可识别的原因（错误类型 " + error.GetType().Name + "）。请点击“重试连接”；仍失败时请保留此提示并反馈给维护者。");
+            Error(error.Message.Any(c => c is >= '\u4E00' and <= '\u9FFF') ? error.Message : InterfaceLanguage.Format("启动工作台失败：本机后台未返回可识别的原因（错误代码 {0}）。请点击“重试连接”；仍失败时请保留此提示并反馈给维护者。", error.GetType().Name));
         }
         finally { bootstrapping = false; }
     }
 
     private object RememberFiles(string[] paths)
     {
-        if (paths.Length is 0 or > 100) throw new InvalidDataException("请选择 1 至 100 个文件");
+        if (paths.Length is 0 or > 100) throw new InvalidDataException(InterfaceLanguage.Text("请选择 1 至 100 个文件"));
         foreach (var path in paths)
         {
-            if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) throw new InvalidDataException("请选择本机文件");
+            if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) throw new InvalidDataException(InterfaceLanguage.Text("请选择本机文件"));
             var file = new FileInfo(path);
             if (!file.Exists || (file.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
-                throw new InvalidDataException("请选择普通文件，暂不支持文件夹或链接");
-            if (file.Length > 2L * 1024 * 1024 * 1024) throw new InvalidDataException("每个文件不能超过 2 GB");
+                throw new InvalidDataException(InterfaceLanguage.Text("请选择普通文件，暂不支持文件夹或链接"));
+            if (file.Length > 2L * 1024 * 1024 * 1024) throw new InvalidDataException(InterfaceLanguage.Text("每个文件不能超过 2 GB"));
         }
         var now = DateTime.UtcNow;
         foreach (var key in fileSelections.Where(item => item.Value.Expires <= now).Select(item => item.Key).ToArray()) fileSelections.Remove(key);
@@ -365,6 +493,7 @@ internal sealed class MainWindow : Form
         // have a separate CoreWebView2Frame event, which this host never handles.
         if (!UpdatePolicy.IsWorkbench(e.Source, expectedPort)) return;
         string id = "";
+        var counted = false;
         try
         {
             var message = e.WebMessageAsJson;
@@ -372,6 +501,12 @@ internal sealed class MainWindow : Form
             var body = envelope.RootElement;
             id = body.Text("id");
             if (!Guid.TryParse(id, out _)) return;
+            if (completingSmoke)
+            {
+                if (!web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, error = "自检正在结束，未执行新的原生操作" }));
+                return;
+            }
+            nativeRequests++; counted = true;
             // Match the Linux bridge envelope limit. A 20 MiB PNG needs about
             // 27 MiB after Base64 encoding; retain the ID to reply on rejection.
             if (message.Length > 30 * 1024 * 1024) throw new InvalidDataException("请求内容过大，请减少图片或文本内容后重试");
@@ -385,7 +520,7 @@ internal sealed class MainWindow : Form
                         ? new { returnedFocus = accepted && returnedFocus } : accepted;
                     break;
                 case "exportDiagnostics":
-                    using (var picker = new SaveFileDialog { Title = "导出诊断包", Filter = "诊断包 (*.zip)|*.zip", FileName = "cage-diagnostics.zip", DefaultExt = "zip", AddExtension = true })
+                    using (var picker = new SaveFileDialog { Title = InterfaceLanguage.Text("导出诊断包"), Filter = InterfaceLanguage.Text("诊断包 (*.zip)") + "|*.zip", FileName = "cage-diagnostics.zip", DefaultExt = "zip", AddExtension = true })
                     {
                         if (picker.ShowDialog(this) != DialogResult.OK) { result = new { canceled = true }; break; }
                         var connection = request.Text("connection_id");
@@ -399,7 +534,7 @@ internal sealed class MainWindow : Form
                     updater.MarkReady(); result = true; _ = CompleteSmoke(); break;
                 case "appUpdate": result = updater.Handle(request.Text("operation")); break;
                 case "importTheme":
-                    using (var picker = new OpenFileDialog { Filter = "Cage 主题 (*.json)|*.json", Title = "导入主题", Multiselect = false })
+                    using (var picker = new OpenFileDialog { Filter = InterfaceLanguage.Text("Cage 主题 (*.json)") + "|*.json", Title = InterfaceLanguage.Text("导入主题"), Multiselect = false })
                     {
                         if (picker.ShowDialog(this) != DialogResult.OK) { result = ""; break; }
                         using var stream = File.OpenRead(picker.FileName);
@@ -412,7 +547,7 @@ internal sealed class MainWindow : Form
                 {
                     var key = request.Text("key");
                     if (key.Length != 71 || !System.Text.RegularExpressions.Regex.IsMatch(key, "^[A-F0-9]{8}(-[A-F0-9]{8}){7}$")) throw new InvalidDataException("恢复密钥格式无效");
-                    using var picker = new SaveFileDialog { Filter = "文本文件 (*.txt)|*.txt", Title = "保存账户恢复密钥", FileName = "账户恢复密钥.txt", DefaultExt = "txt", AddExtension = true };
+                    using var picker = new SaveFileDialog { Filter = InterfaceLanguage.Text("文本文件 (*.txt)") + "|*.txt", Title = InterfaceLanguage.Text("保存账户恢复密钥"), FileName = "账户恢复密钥.txt", DefaultExt = "txt", AddExtension = true };
                     if (picker.ShowDialog(this) != DialogResult.OK) { result = false; break; }
                     try { File.WriteAllText(picker.FileName, key + "\n", new System.Text.UTF8Encoding(false)); result = true; }
                     catch { throw new IOException("恢复密钥未能保存，请检查保存位置的权限"); }
@@ -423,7 +558,7 @@ internal sealed class MainWindow : Form
                     if (System.Text.Encoding.UTF8.GetByteCount(themeText) > 256 * 1024) throw new InvalidDataException("主题文件不能超过 256 KB");
                     var themeDocument = JsonDocument.Parse(themeText).RootElement;
                     if (themeDocument.Text("format") != "cage-theme" || themeDocument.GetProperty("version").GetInt32() != 1) throw new InvalidDataException("主题文件格式无效");
-                    using (var picker = new SaveFileDialog { Filter = "Cage 主题 (*.json)|*.json", Title = "导出主题", FileName = Path.GetFileName(request.Text("filename")), DefaultExt = "json", AddExtension = true })
+                    using (var picker = new SaveFileDialog { Filter = InterfaceLanguage.Text("Cage 主题 (*.json)") + "|*.json", Title = InterfaceLanguage.Text("导出主题"), FileName = Path.GetFileName(request.Text("filename")), DefaultExt = "json", AddExtension = true })
                     {
                         if (picker.ShowDialog(this) != DialogResult.OK) { result = false; break; }
                         File.WriteAllText(picker.FileName, themeText, new System.Text.UTF8Encoding(false)); result = true;
@@ -435,7 +570,7 @@ internal sealed class MainWindow : Form
                     var accessMode = request.Text("mode");
                     if (connection.Length == 0 || accessMode is not ("read" or "write")) throw new InvalidDataException("请在云端工作台重新选择项目");
                     using var picker = new FolderBrowserDialog {
-                        Description = accessMode == "write" ? "云端 Cage 可以读取、修改和删除所选项目中的文件。" : "云端 Cage 可以读取所选项目中的文件。",
+                        Description = InterfaceLanguage.Text(accessMode == "write" ? "云端 Cage 可以读取、修改和删除所选项目中的文件。" : "云端 Cage 可以读取所选项目中的文件。"),
                         UseDescriptionForTitle = true, ShowNewFolderButton = false
                     };
                     if (picker.ShowDialog(this) != DialogResult.OK) { result = new { canceled = true }; break; }
@@ -444,7 +579,7 @@ internal sealed class MainWindow : Form
                     result = response.Data; break;
                 }
                 case "chooseFolder":
-                    using (var picker = new FolderBrowserDialog { Description = request.Text("purpose") == "environmentStorage" ? "请选择用于保存镜像和虚拟磁盘的空文件夹。" : "仅此文件夹会与 Cage 共享。请选择具体项目。", UseDescriptionForTitle = true, ShowNewFolderButton = true })
+                    using (var picker = new FolderBrowserDialog { Description = InterfaceLanguage.Text(request.Text("purpose") == "environmentStorage" ? "请选择用于保存镜像和虚拟磁盘的空文件夹。" : "仅此文件夹会与 Cage 共享。请选择具体项目。"), UseDescriptionForTitle = true, ShowNewFolderButton = true })
                         result = picker.ShowDialog(this) == DialogResult.OK ? picker.SelectedPath : "";
                     break;
                 case "clipboardRead": result = Clipboard.ContainsText() ? Clipboard.GetText() : ""; break;
@@ -475,7 +610,7 @@ internal sealed class MainWindow : Form
                     {
                         var fileName = Path.GetFileName(request.Text("name"));
                         foreach (var character in Path.GetInvalidFileNameChars()) fileName = fileName.Replace(character, '_');
-                        using var picker = new SaveFileDialog { Title = "将下载另存为到本机", FileName = fileName, OverwritePrompt = true, AddExtension = false };
+                        using var picker = new SaveFileDialog { Title = InterfaceLanguage.Text("将下载另存为到本机"), FileName = fileName, OverwritePrompt = true, AddExtension = false };
                         if (picker.ShowDialog(this) != DialogResult.OK) { result = new { canceled = true }; break; }
                         arguments.Add(picker.FileName);
                     }
@@ -485,6 +620,7 @@ internal sealed class MainWindow : Form
                 }
                 case "clipboardReadContent":
                     if (Clipboard.ContainsFileDropList()) result = RememberFiles(Clipboard.GetFileDropList().Cast<string>().ToArray());
+                    else if (SharedClipboard.RichText(Clipboard.GetDataObject()) is { } copiedText) result = new { text = copiedText };
                     else if (Clipboard.ContainsImage())
                     {
                         using var clipboardImage = Clipboard.GetImage() ?? throw new InvalidDataException("无法读取剪贴板图片");
@@ -497,7 +633,7 @@ internal sealed class MainWindow : Form
                     else result = new { text = Clipboard.ContainsText() ? Clipboard.GetText() : "" };
                     break;
                 case "chooseGuestMedia":
-                    using (var picker = new OpenFileDialog { Title = "选择 Windows 11 x64 安装镜像", Filter = "Windows ISO (*.iso)|*.iso", Multiselect = false })
+                    using (var picker = new OpenFileDialog { Title = InterfaceLanguage.Text("选择 Windows 11 x64 安装镜像"), Filter = InterfaceLanguage.Text("Windows ISO (*.iso)") + "|*.iso", Multiselect = false })
                         result = picker.ShowDialog(this) == DialogResult.OK ? picker.FileName : "";
                     break;
                 case "appReference":
@@ -517,7 +653,7 @@ internal sealed class MainWindow : Form
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(reference) { UseShellExecute = true });
                     result = true; break;
                 case "chooseUploadFiles":
-                    using (var picker = new OpenFileDialog { Title = "选择本机文件", Multiselect = request.TryGetProperty("multiple", out var multiple) && multiple.ValueKind == JsonValueKind.True, CheckFileExists = true })
+                    using (var picker = new OpenFileDialog { Title = InterfaceLanguage.Text("选择本机文件"), Multiselect = request.TryGetProperty("multiple", out var multiple) && multiple.ValueKind == JsonValueKind.True, CheckFileExists = true })
                         result = picker.ShowDialog(this) == DialogResult.OK ? RememberFiles(picker.FileNames) : new { canceled = true };
                     break;
                 case "uploadHostFiles":
@@ -538,21 +674,65 @@ internal sealed class MainWindow : Form
                 case "clipboardWrite":
                     if (request.Text("text") is { Length: > 0 } text) Clipboard.SetText(text); else Clipboard.Clear();
                     result = true; break;
+                case "refreshLanguage":
+                    await InterfaceLanguage.Refresh();
+                    retry.Text = InterfaceLanguage.Text("重试连接");
+                    existing.Text = InterfaceLanguage.Text("打开现有环境保存文件");
+                    complete.Text = InterfaceLanguage.Text("保存后停止环境并完成更新");
+                    Text = controllerNeedsUpdate ? InterfaceLanguage.Text("Cage（更新待完成）") : "Cage";
+                    result = true; break;
                 case "appearance":
                     var mode = request.Text("mode"); var background = request.Text("background");
-                    if (mode is not ("system" or "light" or "dark") || !System.Text.RegularExpressions.Regex.IsMatch(background, "^#[0-9a-fA-F]{6}$"))
+                    if (mode is not ("system" or "light" or "dark") || !WindowChrome.TryParseHexColor(background, out var bgColor))
                         throw new InvalidDataException("外观参数无效");
                     var foreground = request.Text("foreground");
-                    BackColor = ColorTranslator.FromHtml(background); web.DefaultBackgroundColor = BackColor;
-                    var ink = System.Text.RegularExpressions.Regex.IsMatch(foreground, "^#[0-9a-fA-F]{6}$")
-                        ? ColorTranslator.FromHtml(foreground) : WindowChrome.ContrastingText(BackColor);
-                    chrome = new WindowChrome(BackColor, ink, request.Text("variant") == "dark");
+                    BackColor = bgColor; web.DefaultBackgroundColor = BackColor;
+                    var ink = WindowChrome.TryParseHexColor(foreground, out var fgColor)
+                        ? fgColor : WindowChrome.ContrastingText(BackColor);
+                    this.message.ForeColor = ink;
+                    hasWorkbenchAppearance = true;
+                    chrome = WindowChrome.FromAppearance(
+                        BackColor,
+                        ink,
+                        request.Text("variant") == "dark",
+                        menuBackground: request.Text("menuBackground"),
+                        menuForeground: request.Text("menuForeground"),
+                        muted: request.Text("muted"),
+                        border: request.Text("border"),
+                        hover: request.Text("hover"),
+                        selected: request.Text("selected"),
+                        danger: request.Text("danger"));
                     ApplyWindowChrome();
                     web.CoreWebView2.Profile.PreferredColorScheme = mode == "dark" ? CoreWebView2PreferredColorScheme.Dark : mode == "light" ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Auto;
                     result = true; break;
                 case "accountDevice":
                     if (request.Text("operation") != "status") throw new InvalidDataException("此平台暂不支持快捷登录");
                     result = new { supported = false }; break;
+                case "notificationStatus":
+                case "requestNotificationPermission":
+                    // Balloon sounds follow Windows' own notification settings.
+                    result = new { supported = true, permission = "authorized", canOpenSettings = true, sound = false }; break;
+                case "showNotification":
+                {
+                    var notifTitle = request.Text("title");
+                    var notifBody = request.Text("body");
+                    var terminalID = request.Text("terminal_id");
+                    var connectionID = request.Text("connection_id");
+                    if (notifTitle.Length is 0 or > 200) throw new InvalidDataException("通知标题无效");
+                    if (notifBody.Length > 500) throw new InvalidDataException("通知内容过长");
+                    if (terminalID.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(terminalID, "^[a-f0-9]{16}$"))
+                        throw new InvalidDataException("通知目标终端无效");
+                    if (connectionID.Length > 128) throw new InvalidDataException("通知连接标识无效");
+                    if (pendingNotification != null && pendingNotification.Value != (terminalID, connectionID))
+                        pendingNotificationAmbiguous = true;
+                    pendingNotification = (terminalID, connectionID);
+                    tray.ShowBalloonTip(5000, notifTitle, notifBody.Length > 0 ? notifBody : notifTitle, ToolTipIcon.None);
+                    result = new { delivered = true, permission = "authorized" };
+                    break;
+                }
+                case "openNotificationSettings":
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true });
+                    result = true; break;
                 case "refreshSession":
                     var (exit, data) = await Backend.Json(controllerNeedsUpdate ? ["desktop", "--json", "--existing"] : ["desktop", "--json"], lifetime.Token);
                     if (exit != 0) throw new IOException("工作台会话恢复失败");
@@ -579,6 +759,7 @@ internal sealed class MainWindow : Form
             _ = Backend.Report(error.ToString());
             if (id.Length != 0 && !IsDisposed && !web.IsDisposed) web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, error = error.Message }));
         }
+        finally { if (counted) nativeRequests--; }
     }
 
     private const string SmokeDiagnosticsScript = """

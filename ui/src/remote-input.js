@@ -1,5 +1,6 @@
 import { getKeycode, getKeysym } from "../.generated/novnc/core/input/util.js";
 import { api, writeClipboard, nativeAvailable, native } from "./api";
+import { translate } from "./message-catalog.mjs";
 import { caretPollDelay, caretPollFast, caretFreshFor } from "./caret-poll.mjs";
 import {
   readClipboardContent,
@@ -13,7 +14,8 @@ import {
 export function installRemoteInput(
   transport,
   container,
-  { mode, guestPlatform = () => "linux", systemClipboard = () => true, onStatus, onFallback, isActive,
+  { mode, claudeDesktop = false, systemClipboard = () => true, clipboardActive = () => window.cageSharedClipboardActive,
+    syncClipboard = () => window.cageSyncClipboard(), onStatus, onFallback, isActive,
     insertText, insertComposition, caretRect, surface, inputLabel = "Cage 网页输入", tabId: getTargetId = () => "", pasteContent, preparePaste, setCopyContext, copyText },
 ) {
   const listeners = [],
@@ -30,6 +32,9 @@ export function installRemoteInput(
     compositionTarget = "",
     compositionSession = "",
     compositionSequence = 0,
+    previewContext = "",
+    preedit = "",
+    preview,
     caretState,
     caretTimer,
     caretWait = caretPollFast,
@@ -40,9 +45,13 @@ export function installRemoteInput(
     nativeOwned = false,
     nativeFailed = false,
     focusHandoff = null,
+    lateSymbolComposition = false,
+    pendingText = "",
+    pendingTimer,
+    clickedField = false,
     disposed = false;
   const target = document.createElement("textarea");
-  target.setAttribute("aria-label", inputLabel);
+  target.setAttribute("aria-label", translate(inputLabel));
   target.setAttribute("autocomplete", "off");
   target.setAttribute("autocapitalize", "off");
   target.setAttribute("wrap", "off");
@@ -59,11 +68,8 @@ export function installRemoteInput(
     isActive() &&
     (nativeOwned || container.contains(document.activeElement) ||
       document.activeElement === target);
-  const macGuest = () => ["darwin", "macos"].includes(guestPlatform());
-  const windowsGuest = () => ["windows", "windows-11"].includes(guestPlatform());
-  const sharedClipboard = () => systemClipboard() && window.cageSharedClipboardActive;
+  const sharedClipboard = () => systemClipboard() && clipboardActive();
   const shortcutModifier = () => {
-    if (macGuest()) return physical.has("MetaRight") ? [0xffec, "MetaRight"] : [0xffeb, "MetaLeft"];
     return physical.has("ControlRight") ? [0xffe4, "ControlRight"] : [0xffe3, "ControlLeft"];
   };
   const cancelCopy = () => {
@@ -116,7 +122,11 @@ export function installRemoteInput(
       if (handoff && focusHandoff === handoff) focusHandoff = null;
     });
   };
+  const webviewComposition = () => claudeDesktop && Boolean(window.chrome?.webview);
   const updateNative = (rect) => {
+    // Moving focus from WebView2 to the Win32 edit control can drop the
+    // initial Pinyin keystroke in Claude Desktop. Keep composing in the textarea.
+    if (webviewComposition()) return;
     if (nativeFailed || !window.cageNativeIMEAvailable || !nativeAvailable() || !focused()) return;
     if (!nativeOwned && composing) return;
     const operation = nativeOwned ? "caret" : "activate";
@@ -134,7 +144,25 @@ export function installRemoteInput(
     target.style.left = `${Math.max(0, Math.min(x, window.innerWidth - 1))}px`;
     target.style.top = `${Math.max(0, Math.min(y, window.innerHeight - 24))}px`;
   };
-  const syncCaret = async (cursorOnly = false) => {
+  const showPreedit = () => {
+    const visible = composing && preedit && previewContext && previewContext === caretState?.context &&
+      !caretState.password && caretState.target === compositionTarget &&
+      compositionTarget === getTargetId() && isActive();
+    if (!visible) { if (preview) preview.hidden = true; return; }
+    if (!preview) {
+      preview = document.createElement("span");
+      preview.className = "remote-preedit";
+      preview.setAttribute("aria-hidden", "true");
+      container.append(preview);
+    }
+    preview.textContent = preedit;
+    preview.style.left = target.style.left;
+    preview.style.top = target.style.top;
+    preview.style.fontSize = `${parseFloat(target.style.height) * 0.75}px`;
+    preview.style.lineHeight = target.style.height;
+    preview.hidden = false;
+  };
+  const syncCaret = async () => {
     if (!caretRect || caretPending || disposed || !isActive()) return;
     caretPending = true;
     const id = getTargetId();
@@ -146,9 +174,8 @@ export function installRemoteInput(
         const canvas = surface?.() || container.querySelector("canvas");
         canvas?.style?.setProperty("cursor", value.cursor, "important");
       }
-      if (cursorOnly) return;
       caretState = value?.available ? { ...value, target: id, time: Date.now() } : null;
-      if (!value?.available) { deactivateNative(true); return; }
+      if (!value?.available) { showPreedit(); deactivateNative(true); return; }
       if (!value.rect || value.rect[3] <= 0) return;
       const canvas = surface?.() || container.querySelector("canvas");
       const width = value.width || canvas?.width, imageHeight = value.height || canvas?.height;
@@ -160,6 +187,7 @@ export function installRemoteInput(
       const x = bounds.left + (value.rect[0] / width) * bounds.width;
       const y = bounds.top + (value.rect[1] / imageHeight) * bounds.height;
       position(x, y);
+      showPreedit();
       updateNative({ x, y, height });
     } catch {} finally { caretPending = false; }
   };
@@ -181,33 +209,13 @@ export function installRemoteInput(
   };
   const bounds = container.getBoundingClientRect();
   position(bounds.left + 12, bounds.top + 12);
-  let lastHoverProbe = -Infinity;
-  let hoverTimer;
-  let hovered = false;
-  const probeHover = () => {
-    if (!windowsGuest() || !hovered || !isActive() || disposed || document.visibilityState === "hidden" ||
-        (!document.hasFocus() && !nativeOwned)) return;
-    if (caretPending) { hoverTimer = setTimeout(probeHover, caretPollFast); return; }
-    lastHoverProbe = Date.now();
-    void syncCaret(true);
-  };
-  listeners.push(() => clearTimeout(hoverTimer));
-  on(container, "pointerleave", () => { hovered = false; clearTimeout(hoverTimer); });
-  on(container, "pointermove", () => {
-    if (!windowsGuest() || !isActive() || disposed || document.visibilityState === "hidden" ||
-        (!document.hasFocus() && !nativeOwned)) return;
-    acted();
-    hovered = true;
-    clearTimeout(hoverTimer);
-    // Hover may follow a toolbar click. Update shape without acquiring IME
-    // ownership or moving focus into the remote application.
-    hoverTimer = setTimeout(probeHover, Math.max(0, caretPollFast - (Date.now() - lastHoverProbe)));
-  });
   on(
     container,
     "pointerdown",
     (event) => {
       acted();
+      flushText();
+      if (webviewComposition()) clickedField = true;
       // Cancel before noVNC queues a click into another remote field.
       if (composing) {
         if (compositionSession) queueComposition({ mode: "cancel" });
@@ -221,13 +229,73 @@ export function installRemoteInput(
     },
     true,
   );
+  // Each Windows IME batch belongs to the desktop that accepted the input.
+  // A pane can lose focus between the last input event and this queue write.
+  const sendConfirmedText = (text) => {
+    insertText(text, { committed: true }).catch(() => {
+      onFallback(text, "文字输入未完成，请重新连接画面后重试");
+    });
+  };
+  const flushText = () => {
+    if (!pendingText) return;
+    clearTimeout(pendingTimer);
+    const text = pendingText;
+    pendingText = "";
+    sendConfirmedText(text);
+  };
   const commit = (text) => {
     if (disposed || !isActive() || !text) return;
-    // X0tigervnc cannot map arbitrary Unicode to its finite X11 keycode pool.
-    // The browser inserts committed text directly, without clipboard mutation.
-    insertText(text, caretState?.target === getTargetId() && Date.now() - caretState.time < caretFreshFor ? caretState.context : undefined).catch(() => {
-      if (!disposed) onStatus("文字输入未完成，请重新连接画面后重试");
-    });
+    if (!webviewComposition()) {
+      insertText(text).catch(() => {
+        if (!disposed) onStatus("文字输入未完成，请重新连接画面后重试");
+      });
+      return;
+    }
+    // A single input event can contain an entire phrase or dictation. Keep it
+    // intact and send it directly when it does not fit in the burst buffer.
+    if (pendingText.length + text.length > 1024) flushText();
+    if (text.length >= 1024) {
+      sendConfirmedText(text);
+      return;
+    }
+    if (!pendingText) pendingTimer = setTimeout(flushText, 8);
+    pendingText += text;
+  };
+  // ASCII punctuation is left to the host input method so it can choose e.g.
+  // fullwidth "？". Some methods (Sogou) never answer with an input event, so
+  // the key would be dropped and the surface appears stuck. Each such key
+  // waits, bound to the target it was pressed in, for one answer. Without one
+  // by its release or a short wait the literal character is committed, and a
+  // later answer for that key is discarded so only one of the two is sent.
+  const symbols = [];
+  // Punctuation answers only: emoji and dictated text are never discarded.
+  const symbolAnswer = /^[\p{P}\p{Sm}\p{Sc}\p{Sk}]{1,2}$/u;
+  const forgetSymbol = (entry) => {
+    clearTimeout(entry.timer);
+    const index = symbols.indexOf(entry);
+    if (index >= 0) symbols.splice(index, 1);
+  };
+  const cancelSymbols = () => {
+    for (const entry of symbols) clearTimeout(entry.timer);
+    symbols.length = 0;
+  };
+  const symbolTargetValid = (entry) =>
+    !disposed && entry.target === getTargetId() && focused();
+  const fallbackSymbol = (entry) => {
+    if (entry.state !== "pending") return;
+    clearTimeout(entry.timer);
+    // A different tab or a lost focus must not receive the earlier key.
+    if (composing || !symbolTargetValid(entry)) { forgetSymbol(entry); return; }
+    entry.state = "committed";
+    commit(entry.text);
+    entry.timer = setTimeout(() => forgetSymbol(entry), 1000);
+  };
+  // Returns true when this input answers a pending key and must not be sent.
+  const answerSymbol = (text) => {
+    const entry = symbols[0];
+    if (!entry || !symbolAnswer.test(text)) return false;
+    forgetSymbol(entry);
+    return entry.state === "committed" || !symbolTargetValid(entry);
   };
   const queueComposition = (value) => {
     const targetId = compositionTarget;
@@ -235,22 +303,44 @@ export function installRemoteInput(
         (!isActive() && value.mode !== "cancel")) return;
     // Reserve the shared RFB input queue in this event handler. Deferring this
     // call to another promise would let the next Enter overtake the commit.
-    insertComposition(targetId, { session: compositionSession, sequence: compositionSequence++, ...value }).catch((error) => {
+    const session = compositionSession;
+    insertComposition(targetId, { session, sequence: compositionSequence++, ...value }).then(result => {
+      // Wait for the guest to validate the focused field before showing any
+      // local text. A cached caret can still describe the previous field.
+      if (value.mode === "begin" && composing && session === compositionSession &&
+          result?.available && result.preedit_supported === false && !result.password) {
+        previewContext = result.context;
+        showPreedit();
+      }
+    }).catch((error) => {
         if (!disposed && value.mode !== "cancel")
           say(error.message || "输入法组合文字未能同步");
     });
   };
   const resetComposition = () => {
     composing = false;
+    preedit = "";
+    previewContext = "";
+    showPreedit();
     compositionTarget = "";
     compositionSession = "";
     target.value = "";
   };
   const startComposition = () => {
     acted();
+    flushText();
+    // A click can move guest focus to a field whose input context replaces
+    // the one just read, and the session begun with it then expires. Keep the
+    // first composition after a click local; insertText re-reads the field.
+    const afterClick = clickedField;
+    clickedField = false;
+    // A late answer may also arrive as a composition. Its key already sent
+    // the literal character, so the composition must not send it again.
+    lateSymbolComposition = symbols.some(entry => entry.state === "committed");
+    cancelSymbols();
     composing = true;
     compositionTarget = getTargetId();
-    if (insertComposition && caretState?.context && caretState.target === compositionTarget &&
+    if (insertComposition && !afterClick && caretState?.context && caretState.target === compositionTarget &&
         Date.now() - caretState.time < caretFreshFor) {
       compositionSession = crypto.randomUUID().replaceAll("-", "");
       compositionSequence = 0;
@@ -263,7 +353,11 @@ export function installRemoteInput(
     void syncCaret();
   });
   const endComposition = (text) => {
-    if (composing) {
+    const late = lateSymbolComposition;
+    lateSymbolComposition = false;
+    if (composing && late && symbolAnswer.test(text)) {
+      if (compositionSession) queueComposition({ mode: "cancel" });
+    } else if (composing) {
       if (compositionSession) queueComposition({ mode: "commit", text, selectionStart: 0, selectionEnd: 0 });
       else if (compositionTarget === getTargetId()) commit(text);
     }
@@ -273,10 +367,13 @@ export function installRemoteInput(
   on(target, "compositionend", (event) => endComposition(event.data || ""));
   on(target, "input", (event) => {
     if (document.activeElement !== target) {
+      cancelSymbols();
       if (!composing) target.value = "";
       return;
     }
     if (composing || event.isComposing) {
+      preedit = target.value;
+      showPreedit();
       if (compositionSession && ["insertCompositionText", "insertFromComposition"].includes(event.inputType)) {
         queueComposition({
           mode: "update",
@@ -293,17 +390,19 @@ export function installRemoteInput(
       !["insertFromComposition", "insertCompositionText"].includes(
         event.inputType,
       )
-    )
+    && !answerSymbol(target.value))
       commit(target.value);
     target.value = "";
   });
   on(target, "blur", () => {
+    flushText();
+    cancelSymbols();
     if (nativeOwned) return;
     if (composing && compositionSession) queueComposition({ mode: "cancel", text: "", selectionStart: 0, selectionEnd: 0 });
     resetComposition();
   });
   on(document, "focusin", (event) => {
-    if (!container.contains(event.target)) cancelCopy();
+    if (!container.contains(event.target)) { cancelCopy(); cancelSymbols(); }
     if (nativeOwned && !container.contains(event.target)) deactivateNative();
   });
   on(document, "pointerdown", (event) => {
@@ -329,9 +428,11 @@ export function installRemoteInput(
     if (!isActive() || nativeTarget !== getTargetId()) { deactivateNative(); return; }
     if (value.kind === "compositionstart") startComposition();
     else if (value.kind === "compositionupdate" && composing) {
+      preedit = value.text || "";
+      showPreedit();
       queueComposition({ mode: "update", text: value.text, selectionStart: value.selectionStart, selectionEnd: value.selectionEnd });
     } else if (value.kind === "compositionend") endComposition(value.text || "");
-    else if (value.kind === "input") commit(value.text);
+    else if (value.kind === "input") { if (!answerSymbol(value.text || "")) commit(value.text); }
     else if (["keydown", "keyup"].includes(value.kind)) {
       const key = new KeyboardEvent(value.kind, { ...value, bubbles: true, cancelable: true });
       key.cageNativeTextKey = value.textKey;
@@ -357,11 +458,14 @@ export function installRemoteInput(
     if (!physical.has(modifier[1])) keys.push([...modifier, false]);
     return keys;
   };
-  const chord = (key, shift = false) => shortcutKeys(key, shift).forEach(value => transport.sendKey(...value));
+  const chord = (key, shift = false) => {
+    flushText();
+    shortcutKeys(key, shift).forEach(value => transport.sendKey(...value));
+  };
   const receiveCopy = async ({ id, text, clipboard, context, document: sourceDocument, error }) => {
     if (sharedClipboard()) return;
     const valid = () => !disposed && Boolean(copyContext) && context === copyContext && id === getTargetId() && focused() &&
-      document.visibilityState !== "hidden" && document.hasFocus();
+      document.visibilityState !== "hidden" && (nativeOwned || document.hasFocus());
     if (!valid()) return;
     if (error) { copyRequested = false; clearTimeout(copyTimer); say("复制未完成，请重新选择内容后重试。"); return; }
     const revision = copyRevision;
@@ -409,6 +513,7 @@ export function installRemoteInput(
   };
   const copy = (key = "c") => {
     if (disposed || !isActive()) return;
+    flushText();
     copyRequested = true;
     say("正在复制所选文本…");
     clearTimeout(copyTimer);
@@ -417,7 +522,7 @@ export function installRemoteInput(
     if (copyText) {
       const context = copyContext, id = getTargetId();
       const valid = () => !disposed && isActive() && context === copyContext && id === getTargetId() &&
-        document.visibilityState !== "hidden" && document.hasFocus();
+        document.visibilityState !== "hidden" && (nativeOwned || document.hasFocus());
       return transport.runKeyAction(async sendKey => {
         const before = await caretRect?.();
         const sendCopy = async () => {
@@ -436,6 +541,7 @@ export function installRemoteInput(
   };
   const paste = (text) => {
     if (disposed) return;
+    flushText();
     pending++;
     say("正在粘贴…");
     transport.focus();
@@ -452,6 +558,7 @@ export function installRemoteInput(
   };
   const receive = (content, preparation = preparePaste?.()) => {
     if (disposed || !isActive()) { preparation?.dispose(); return; }
+    flushText();
     pending++;
     say("正在传递剪贴板内容…");
     transport.focus();
@@ -475,12 +582,13 @@ export function installRemoteInput(
   };
   const readAndPaste = () => {
     if (disposed || !isActive()) return;
+    flushText();
     if (sharedClipboard()) {
       const id = getTargetId();
       say("正在粘贴…");
       return transport.runKeyAction(async sendKey => {
         const before = await caretRect?.();
-        await window.cageSyncClipboard();
+        await syncClipboard();
         const after = await caretRect?.();
         if (disposed || !isActive() || id !== getTargetId() ||
             (before?.available && (!after?.available || before.context !== after.context))) {
@@ -503,7 +611,9 @@ export function installRemoteInput(
     if (copyRequested) await receiveCopy({ id: getTargetId(), text: lastText, context: copyContext });
   });
   const release = () => {
+    flushText();
     cancelCopy();
+    cancelSymbols();
     for (const [code, keysym] of remote) transport.sendKey(keysym, code, false);
     remote.clear();
     physical.clear();
@@ -521,6 +631,8 @@ export function installRemoteInput(
     "keydown",
     (event) => {
       focusHandoff = null;
+      if (pendingText && (composing || event.isComposing || event.metaKey || event.ctrlKey ||
+          [...(event.key || "")].length !== 1 || event.key.codePointAt(0) <= 127)) flushText();
       if (!focused()) return;
       acted();
       if ((event.isTrusted || event.cageNativeInput) && (!copyContext || ["Enter", " ", "Tab"].includes(event.key) ||
@@ -537,7 +649,7 @@ export function installRemoteInput(
         return;
       }
       const code = getKeycode(event),
-        mapping = mode() === "mac" && !macGuest(),
+        mapping = mode() === "mac",
         malformedCommandLetter =
           event.metaKey &&
           /^Key[A-Z]$/.test(code) &&
@@ -582,7 +694,7 @@ export function installRemoteInput(
         return;
       }
       const clipboard =
-        (event.metaKey || (!macGuest() && event.ctrlKey)) &&
+        (event.metaKey || event.ctrlKey) &&
         !event.altKey &&
         ((!event.shiftKey && ["c", "x"].includes(key)) || key === "v");
       if (clipboard) {
@@ -603,7 +715,7 @@ export function installRemoteInput(
         return;
       }
       if (
-        (mapping || macGuest()) &&
+        mapping &&
         event.metaKey &&
         !["Meta", "Shift", "Control", "Alt", "CapsLock"].includes(event.key)
       ) {
@@ -626,7 +738,7 @@ export function installRemoteInput(
           transport.sendKey(sym, code, true);
           transport.sendKey(sym, code, false);
           if (event.shiftKey && !held("Shift")) transport.sendKey(...shift, false);
-          if (!held(macGuest() ? "Meta" : "Control")) transport.sendKey(...modifier, false);
+          if (!held("Control")) transport.sendKey(...modifier, false);
           event.preventDefault();
           event.stopImmediatePropagation();
           handled.add(code);
@@ -646,12 +758,11 @@ export function installRemoteInput(
           event.key.length === 1 && /[^a-zA-Z0-9 ]/.test(event.key)) {
         // Let the host input method choose punctuation (e.g. ? -> ？).
         // The resulting input event carries the actual character to insert.
-        event.stopImmediatePropagation();
-      } else if (macGuest()) {
-        // noVNC's host-Mac modifier conversion targets non-Mac guests.
-        const sym = getKeysym(event);
-        if (sym !== null) { transport.sendKey(sym, code, true); remote.set(code, sym); }
-        event.preventDefault();
+        // If it never arrives (some third-party methods), submit the literal
+        // key on release or after a short wait instead of dropping it.
+        const entry = { code, text: event.key, target: getTargetId(), state: "pending" };
+        entry.timer = setTimeout(() => fallbackSymbol(entry), 150);
+        symbols.push(entry);
         event.stopImmediatePropagation();
       }
     },
@@ -662,6 +773,14 @@ export function installRemoteInput(
     "keyup",
     (event) => {
       const code = getKeycode(event);
+      // The host input method had no answer for this punctuation key; commit
+      // the literal character before its release could reach noVNC.
+      const symbol = symbols.find(entry => entry.state === "pending" && entry.code === code);
+      if (symbol) {
+        fallbackSymbol(symbol);
+        event.stopImmediatePropagation();
+        return;
+      }
       // noVNC ignores releases for keys it never sent. Let keyup through so a
       // modifier pressed before composition can still be released normally.
       physical.delete(code);
@@ -722,6 +841,15 @@ export function installRemoteInput(
     readAndPaste,
     paste,
     text: () => lastText,
+    deactivate() {
+      focusHandoff = null;
+      if (composing && compositionSession) {
+        queueComposition({ mode: "cancel", text: "", selectionStart: 0, selectionEnd: 0 });
+      }
+      resetComposition();
+      deactivateNative();
+      release();
+    },
     edit(action) {
       if (composing) return false;
       if (action === "copy") copy();
@@ -735,6 +863,7 @@ export function installRemoteInput(
     },
     focused,
     dispose() {
+      flushText();
       if (composing && compositionSession)
         queueComposition({ mode: "cancel", text: "", selectionStart: 0, selectionEnd: 0 });
       disposed = true;
@@ -745,6 +874,7 @@ export function installRemoteInput(
       listeners.forEach((remove) => remove());
       transport.setKeyboardTarget(null);
       target.remove();
+      preview?.remove();
     },
   };
 }

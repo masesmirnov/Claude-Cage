@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/sylvinus/agent-vm/internal/cage"
 	"github.com/sylvinus/agent-vm/internal/host"
+	"github.com/sylvinus/agent-vm/internal/vm"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -39,13 +41,16 @@ var errControllerUnavailable = errors.New("control service is unavailable")
 const (
 	// Ordinary launcher requests only read controller memory.
 	controllerRequestTimeout = 5 * time.Second
-	// Status and handoff probe the VM synchronously. A bound Windows guest is
-	// queried through Hyper-V, so their budget must outlast that probe.
-	controllerVMRequestTimeout = windowsVMProbeTimeout + 5*time.Second
+	// Status and handoff probe the VM synchronously, so their budget must
+	// outlast that probe.
+	controllerVMRequestTimeout = vmProbeTimeout + 5*time.Second
 	// Release probes once for its decision and once more before handing off.
-	controllerReleaseRequestTimeout = 2*windowsVMProbeTimeout + 5*time.Second
+	controllerReleaseRequestTimeout = 2*vmProbeTimeout + 5*time.Second
 	// Connecting may start a controller and then wait for its first status.
 	localBootstrapTimeout = controllerVMRequestTimeout + 12*time.Second
+	// Lima can wait 190 seconds for its host agent and another 180 seconds
+	// for the instance. Leave room for stop-job bookkeeping and polling.
+	controllerUpdateStopTimeout = 7 * time.Minute
 )
 
 // controllerRequestBudget extends the client timeout only for the requests
@@ -168,17 +173,24 @@ func (c *controllerClient) call(method, path string, input, output any) (int, er
 }
 
 func (c *controllerClient) callContext(ctx context.Context, method, path string, input, output any) (int, error) {
+	status, _, err := c.callReason(ctx, method, path, input, output)
+	return status, err
+}
+
+// callReason also returns a short plain-text refusal from a non-200 response,
+// so a launcher can report which condition kept the controller running.
+func (c *controllerClient) callReason(ctx context.Context, method, path string, input, output any) (int, string, error) {
 	var body []byte
 	var err error
 	if input != nil {
 		body, err = json.Marshal(input)
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.origin+path, bytes.NewReader(body))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	req.Header.Set("Origin", c.origin)
 	req.Header.Set("Content-Type", "application/json")
@@ -193,15 +205,28 @@ func (c *controllerClient) callContext(ctx context.Context, method, path string,
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusOK && output != nil {
+	if res.StatusCode != http.StatusOK {
+		return res.StatusCode, refusalText(res.Body), nil
+	}
+	if output != nil {
 		if err = json.NewDecoder(io.LimitReader(res.Body, 256<<10)).Decode(output); err != nil {
-			return res.StatusCode, errors.New("后台响应无效，未继续更新。")
+			return res.StatusCode, "", errors.New("后台响应无效，未继续更新。")
 		}
 	}
-	return res.StatusCode, nil
+	return res.StatusCode, "", nil
+}
+
+// refusalText keeps one bounded line of a controller's plain-text refusal.
+func refusalText(body io.Reader) string {
+	b, _ := io.ReadAll(io.LimitReader(body, 512))
+	text := strings.TrimSpace(strings.ToValidUTF8(string(b), ""))
+	if line, _, found := strings.Cut(text, "\n"); found {
+		text = strings.TrimSpace(line)
+	}
+	return text
 }
 func pendingUpdate(c *controllerClient) DesktopResult {
 	return DesktopResult{Status: "upgrade_pending", Legacy: c.launch.Controller.Protocol == 0, Controller: c.launch.Controller, Message: "新版已准备好，当前后台仍在运行。请先打开现有环境保存文件，再选择“保存后停止环境并完成更新”。终端任务会结束，项目和登录状态会保留。"}
@@ -210,7 +235,15 @@ func pendingUpdate(c *controllerClient) DesktopResult {
 // Desktop never silently loads a different build's UI. Completing an update is
 // an explicit user action because it stops the existing environment's work.
 func Desktop(configPath string, options DesktopOptions) (DesktopResult, error) {
-	return desktopLaunch(filepath.Dir(configPath), false, options, func() error { return startController(configPath) })
+	return desktopLaunch(filepath.Dir(configPath), false, options, func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), localBootstrapTimeout)
+		defer cancel()
+		c, err := startController(ctx, configPath)
+		if c != nil {
+			c.close()
+		}
+		return err
+	})
 }
 
 func desktopLaunch(profile string, gateway bool, options DesktopOptions, start func() error) (DesktopResult, error) {
@@ -234,6 +267,15 @@ func desktopLaunch(profile string, gateway bool, options DesktopOptions, start f
 			}
 			if err != nil {
 				return DesktopResult{}, err
+			}
+		} else if want.matches(current.launch.Controller) && !options.UseExisting && sessionChanged(current.launch.SessionID) && current.launch.Controller.Protocol == controlProtocol {
+			status, handoffErr := current.call("POST", "/api/handoff", map[string]string{"token": current.record.Token}, nil)
+			if handoffErr == nil && status == http.StatusOK {
+				if err = current.waitForExit(); err != nil {
+					return DesktopResult{}, err
+				}
+			} else {
+				return DesktopResult{Status: "ready", URL: current.launch.URL, Controller: current.launch.Controller}, nil
 			}
 		} else if want.matches(current.launch.Controller) || options.UseExisting {
 			status := "ready"
@@ -314,6 +356,7 @@ func PrepareUpdate(configPath string, stop bool) (DesktopResult, error) {
 		}
 		return DesktopResult{Status: "prepared"}, nil
 	}
+	reason := ""
 	if c.launch.Controller.Protocol == controlProtocol {
 		// Routine status probes also hold the operation lock. Retry briefly.
 		// every request still checks running jobs, terminals and VM ownership.
@@ -321,7 +364,8 @@ func PrepareUpdate(configPath string, stop bool) (DesktopResult, error) {
 		// VM probe budget, which a Windows guest needs in full.
 		retryUntil := time.Now().Add(3 * time.Second)
 		for {
-			status, err := c.call("POST", "/api/handoff", map[string]string{"token": c.record.Token}, nil)
+			var status int
+			status, reason, err = c.callReason(context.Background(), "POST", "/api/handoff", map[string]string{"token": c.record.Token}, nil)
 			if err != nil {
 				return DesktopResult{}, err
 			}
@@ -337,7 +381,12 @@ func PrepareUpdate(configPath string, stop bool) (DesktopResult, error) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
-	return DesktopResult{Status: "stop_required", Message: "请保存文件后确认停止环境并安装更新。终端任务会结束，项目和登录状态会保留。"}, nil
+	message := "请保存文件后确认停止环境并安装更新。终端任务会结束，项目和登录状态会保留。"
+	// Earlier controllers answer every refusal with this generic sentence.
+	if reason != "" && reason != "请先保存工作并停止环境，再完成更新。" {
+		message += "当前原因：" + reason
+	}
+	return DesktopResult{Status: "stop_required", Message: message}, nil
 }
 func (c *controllerClient) stopAndHandoff() error {
 	legacy := c.launch.Controller.Protocol == 0
@@ -394,7 +443,7 @@ func (c *controllerClient) stopAndHandoff() error {
 	if status != http.StatusOK || requested.ID == "" {
 		return errors.New("后台未接受停止请求，已取消本次更新。")
 	}
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := time.Now().Add(controllerUpdateStopTimeout)
 	for {
 		var state struct {
 			VMRunning *bool `json:"vm_running"`
@@ -466,34 +515,101 @@ func (c *controllerClient) waitForExit() error {
 		return errors.New("无法确认后台已退出，未继续更新。")
 	}
 	defer f.Close()
-	for i := 0; i < 100; i++ {
+	for i := 0; i < controllerExitPolls; i++ {
 		if lockController(f) == nil {
 			_ = unlockController(f)
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return errors.New("后台尚未退出，未强制结束进程。请稍后重试更新。")
-}
-func startController(configPath string) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	return startControllerExecutable(configPath, exe)
+	return c.exitTimeout()
 }
 
-func startControllerExecutable(configPath, exe string, extraEnv ...string) error {
-	profile := filepath.Dir(configPath)
-	if err := host.EnsurePrivateDir(profile); err != nil {
-		return err
+// Number of 100 ms lock checks while a handed-off controller exits.
+var controllerExitPolls = 100
+
+// exitTimeout names the service that kept its lock. A different process in the
+// record means a launcher started a replacement while this one was exiting.
+func (c *controllerClient) exitTimeout() error {
+	service := "后台"
+	if c.launch.DesktopGateway {
+		service = "桌面连接服务"
 	}
-	cmd := exec.Command(exe, "log-relay", "controller")
-	cmd.Dir = profile
-	cmd.Env = append(os.Environ(), cage.ConfigEnv+"="+configPath)
-	cmd.Env = append(cmd.Env, extraEnv...)
-	detachController(cmd)
-	if err := cmd.Start(); err != nil {
+	if next, err := openController(c.profile); err == nil && next.record.PID != c.record.PID {
+		next.close()
+		return fmt.Errorf("%s退出期间又启动了新的%s（进程 %d，原进程 %d），通常是 Cage 窗口正在重新连接。未强制结束进程，请关闭 Cage 窗口后重试更新。", service, service, next.record.PID, c.record.PID)
+	}
+	return fmt.Errorf("%s（进程 %d）尚未退出，未强制结束进程。请稍后重试更新。", service, c.record.PID)
+}
+func startController(ctx context.Context, configPath string) (*controllerClient, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	c, _, err := startControllerExecutable(ctx, configPath, exe)
+	return c, err
+}
+
+// started identifies the caller that actually spawned the controller. A
+// desktop may release its own idle launch if connecting the window fails.
+func startControllerExecutable(ctx context.Context, configPath, exe string, extraEnv ...string) (client *controllerClient, started bool, err error) {
+	profile := filepath.Dir(configPath)
+	lock, err := acquireControllerLaunch(ctx, profile)
+	if err != nil {
+		return nil, false, err
+	}
+	defer lock.Close()
+	defer unlockController(lock)
+	if c, err := waitControllerReady(ctx, profile); !errors.Is(err, errControllerUnavailable) {
+		return c, false, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	if err := startDetached(windowHidden, func() *exec.Cmd {
+		cmd := exec.Command(exe, "log-relay", "controller")
+		cmd.Dir = profile
+		cmd.Env = append(vm.ChildEnv(), cage.ConfigEnv+"="+configPath)
+		cmd.Env = append(cmd.Env, extraEnv...)
+		return cmd
+	}); err != nil {
+		return nil, false, err
+	}
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if c, err := connectController(profile); !errors.Is(err, errControllerUnavailable) {
+			return c, true, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, true, ctx.Err()
+		case <-tick.C:
+		}
+	}
+}
+
+type windowVisibility bool
+
+const (
+	windowHidden  windowVisibility = false
+	windowVisible windowVisibility = true
+)
+
+// startDetached starts a process that must outlive its caller.
+// Windows first asks to leave the caller's job, which automation shells may
+// close with kill-on-close; a job that forbids leaving refuses the start, so
+// it is retried inside the job with the previous behaviour.
+func startDetached(visibility windowVisibility, newCommand func() *exec.Cmd) error {
+	cmd := newCommand()
+	cmd.SysProcAttr = detachedProcessAttributes(true, visibility)
+	err := cmd.Start()
+	if err != nil && breakawayRefused(err) {
+		cmd = newCommand()
+		cmd.SysProcAttr = detachedProcessAttributes(false, visibility)
+		err = cmd.Start()
+	}
+	if err != nil {
 		return err
 	}
 	return cmd.Process.Release()
