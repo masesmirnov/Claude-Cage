@@ -32,60 +32,13 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/windows-toolchain
         with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.403
-      - uses: astral-sh/setup-uv@v10.3.3
-      - uses: msys2/setup-msys2@v2
-        id: msys2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            make patch diffutils git findutils curl
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-glib2
-            mingw-w64-ucrt-x86_64-pixman
-            mingw-w64-ucrt-x86_64-libslirp
-            mingw-w64-ucrt-x86_64-dtc
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-pkgconf
-      - uses: actions/cache/restore@v4
-        id: qemu_cache
-        with:
-          path: _output/windows-deps
-          key: cage-windows-deps-${{ hashFiles('packaging/windows/dependencies.json', 'patches/qemu/**', 'scripts/build-qemu-windows.*') }}
-          restore-keys: cage-windows-deps-
-      - name: Build and verify the QEMU runtime
-        env:
-          CAGE_MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
-        run: ./scripts/build-qemu-windows.ps1
-      - name: Preserve only the completed verified runtime cache
-        if: steps.qemu_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: _output/windows-deps
-          key: cage-windows-deps-${{ hashFiles('packaging/windows/dependencies.json', 'patches/qemu/**', 'scripts/build-qemu-windows.*') }}
-      - name: Collect the sources of the bundled QEMU runtime
-        env:
-          CAGE_MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
-        run: ./scripts/prepare-qemu-release.ps1
+          corresponding-sources: true
       - name: Build the unsigned installer
-        env:
-          CAGE_MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: |
           $version = $env:TAG.Substring(1)
           [IO.File]::WriteAllText('VERSION', "$version`n")
-          & ./scripts/install-nsis.ps1 -Destination $env:RUNNER_TEMP
           $env:PATH = (Join-Path $env:RUNNER_TEMP 'nsis-3.13') + [IO.Path]::PathSeparator + $env:PATH
           ./scripts/build-windows.ps1
           ./scripts/package-windows.ps1 -SkipBuild
