@@ -89,7 +89,7 @@ func Match(preferred []string) string {
 			return id
 		}
 	}
-	return Default
+	return "en"
 }
 
 func Host() string { return Match(hostLanguages()) }

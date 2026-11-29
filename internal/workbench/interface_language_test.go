@@ -25,7 +25,7 @@ func TestInterfaceLanguageStaysOnDesktopProfile(t *testing.T) {
 	if got := request(s, "POST", endpoint, "https://untrusted.example", `{"language":"ar"}`, true).Code; got != 403 {
 		t.Fatalf("foreign origin: %d", got)
 	}
-	if got := request(s, "POST", endpoint, s.origin, `{"language":"en"}`, true).Code; got != 400 {
+	if got := request(s, "POST", endpoint, s.origin, `{"language":"de"}`, true).Code; got != 400 {
 		t.Fatalf("unsupported language: %d", got)
 	}
 	get := func(language string) {

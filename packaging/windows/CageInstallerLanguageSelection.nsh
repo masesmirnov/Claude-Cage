@@ -3,7 +3,7 @@
   Push $0
   System::Call 'kernel32::GetUserDefaultUILanguage() i .r0'
   IntOp $0 $0 & 0xffff
-  StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
+  StrCpy $LANGUAGE ${LANG_ENGLISH}
   ${If} $0 = 0x0404
   ${OrIf} $0 = 0x0c04
   ${OrIf} $0 = 0x1404
@@ -13,6 +13,9 @@
     IntOp $0 $0 & 0x03ff
     ; IntOp writes decimal text, and the LogicLib switch compares strings.
     ${Switch} $0
+      ${Case} 4
+        StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
+        ${Break}
       ${Case} 25
         StrCpy $LANGUAGE ${LANG_RUSSIAN}
         ${Break}

@@ -3,6 +3,10 @@
     "displayName": "控制 Cage",
     "description": "让 Claude 在受控边界内查看 Cage 状态、调整外观与显示偏好，并在你逐次确认后启停或重载扩展插件。"
   },
+  "en": {
+    "displayName": "Control Cage",
+    "description": "Lets Claude view the state of Cage within controlled limits, adjust appearance and display preferences, and turn extension plugins on or off or reload them after you confirm each time."
+  },
   "zh-TW": {
     "displayName": "控制 Cage",
     "description": "讓 Claude 在受控邊界內查看 Cage 狀態、調整外觀與顯示偏好，並在你逐次確認後啟停或重載擴充外掛。"

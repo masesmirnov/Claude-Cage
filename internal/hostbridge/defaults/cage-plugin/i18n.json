@@ -3,6 +3,10 @@
     "displayName": "插件工坊（查找与创建）",
     "description": "让 Claude 先检索插件市场寻找现成插件；若没有合适插件，再按规范创建、校验并提交自定义 MCP 工具与侧栏页面供你审核安装。"
   },
+  "en": {
+    "displayName": "Plugin workshop (find and create)",
+    "description": "Lets Claude search the plugin marketplace for a ready-made plugin first. If none fits, it creates, validates and submits custom MCP tools and sidebar pages to the spec for you to review and install."
+  },
   "zh-TW": {
     "displayName": "外掛工坊（搜尋與建立）",
     "description": "讓 Claude 先搜尋外掛市場尋找現成外掛；若沒有合適外掛，再依規範建立、驗證並提交自訂 MCP 工具與側欄頁面供你審核安裝。"
