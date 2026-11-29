@@ -20,6 +20,12 @@ jobs:
           ref: english
           fetch-depth: 0
           token: ${{ secrets.FORK_SYNC_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - name: Merge the newest upstream release
         env:
           GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN || github.token }}
@@ -41,21 +47,25 @@ jobs:
             echo "A pull request for $tag already exists."; exit 0
           fi
           conflicts=""
-          chinese=""
+          untranslated=""
           if ! git merge --no-ff --no-edit -m "Merge $tag from upstream." "refs/upstream/$tag"; then
             conflicts=$(git diff --name-only --diff-filter=U)
             git merge --abort
           else
-            chinese=$(git grep -I -n -P '[\x{3000}-\x{303F}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{F900}-\x{FAFF}\x{FF00}-\x{FFEF}]' -- . ':!README.zh-CN.md' ':!README.zh-TW.md' \
-              | grep -v -E '^README[^:/]*\.md:[0-9]+:.*\]\(README\.zh-CN\.md\)' | cut -d: -f1 | sort -u || true)
+            node --test ui/src/interface-language.test.mjs || untranslated="ui/src/locales/en.json"
+            go test ./internal/uilocale/ || untranslated="$untranslated internal/uilocale/native.json"
+            installer=packaging/windows/CageInstallerLanguages.nsh
+            for name in $(grep -o -E '^LangString [A-Za-z0-9_]+ \$\{LANG_SIMPCHINESE\}' "$installer" | cut -d' ' -f2); do
+              if ! grep -q "^LangString $name \${LANG_ENGLISH} " "$installer"; then untranslated="$untranslated $installer"; break; fi
+            done
           fi
-          if [ -n "$conflicts" ] || [ -n "$chinese" ]; then
+          if [ -n "$conflicts" ] || [ -n "$untranslated" ]; then
             if [ -n "$conflicts" ]; then
               git push --force origin "$(git rev-parse "refs/upstream/$tag^{commit}"):refs/heads/$branch"
               { echo "Merging upstream $tag into english has conflicts in these files:"; echo; printf -- '- `%s`\n' $conflicts; } > "$RUNNER_TEMP/body.md"
             else
               git push --force origin "HEAD:refs/heads/$branch"
-              { echo "Upstream $tag merges cleanly, but these files still contain Chinese text to translate:"; echo; printf -- '- `%s`\n' $chinese; } > "$RUNNER_TEMP/body.md"
+              { echo "Upstream $tag merges cleanly, but the English catalogs in these files are missing strings:"; echo; printf -- '- `%s`\n' $untranslated; } > "$RUNNER_TEMP/body.md"
             fi
             gh pr create --base english --head "$branch" --title "Merge upstream $tag" --body-file "$RUNNER_TEMP/body.md"
             exit 0
