@@ -19,9 +19,11 @@ Appearance changes take effect immediately and are saved automatically. If savin
 | Password vault | Website accounts, password records and save prompts | Takes effect after a record is changed; viewing or copying requires verification |
 | General | Time format, keyboard conventions, Claude terminal start command, browser default site, smooth picture, project file cache | The time format takes effect after saving; other items as described |
 | Appearance | Light and dark theme, colors, font, font size, terminal and interaction preferences | Previewed immediately and saved automatically |
+| Notifications | Claude Code turn-finished reminders, waiting-for-confirmation reminders, sound and system permission | Takes effect immediately after a change and is saved on this computer |
 | Remote connection | Phone pairing for this computer, remote browser authorization, official or self-hosted relay | Takes effect after saving; relay migration requires pairing again |
 | Network and proxy | Sources, nodes, proxy chains, DNS, exit rules and core diagnostics | Apply proxy or save; some changes need a restart |
-| Time zone and language | Automatically follow the exit, or set the system and browser language manually | Apply, then restart as prompted |
+| General → Interface language | Follow the host's display language, or choose the workbench language manually | Takes effect immediately after you choose |
+| Time zone and language | Follow the exit automatically, or set the environment system and browser language manually | Apply and restart as prompted |
 | Environment and recovery | Storage, resources, component tool versions, read-only inventory, cache cleanup and restore, configuration recovery, diagnostics | See the [maintenance notes](maintenance.md) for the exact effects |
 | About | Software version, build commit, manual check for source and release updates | Results appear after clicking "Check for updates", including prereleases |
 
@@ -56,7 +58,7 @@ An existing account can set one later in "Settings → Account → Recovery key"
 2. After the reset succeeds, save the newly generated recovery key; the old password and the old recovery key stop working.
 3. Go back to the sign-in page and enter with the new password. Cage's "Remember me" and quick unlock authorizations are turned off; turn them on again if needed.
 
-Recovery keeps the account, bookmarks, projects, history, password vault, persistent disks and existing Claude sign-ins. The shared macOS password keeps syncing after you sign in and start the environment; if an earlier password change has not finished, the last update is confirmed first, then the new password is synced. The recovery key contains no personal data and does not replace backups of the config folder and persistent disks.
+Recovery keeps the account, favorites, projects, history, password vault, persistent disk and existing Claude sign-ins. The recovery key contains no personal data and does not replace a backup of the configuration directory and the persistent disk.
 
 This feature does not rely on an online recovery service. If no recovery key was set before, and the password and all quick unlock methods are unavailable, the encrypted data cannot be recovered for now. Keep the original folder and a full backup, and do not delete account files or rebuild the environment.
 
@@ -86,7 +88,7 @@ Password records are saved in the current host's Cage configuration and do not s
 
 "Claude terminal startup command" applies to newly created Claude terminals, for example `claude --continue`. Saving does not change existing terminals. A custom command must be compatible with the CLI you installed.
 
-"Keyboard habits" decide how the workbench and guest input are mapped. With a Debian guest, Mac mode maps common Command combinations in web pages and the editor to Linux controls. macOS and Windows guests use the keyboard behavior of their own systems. Terminal Ctrl+C still interrupts, and on Windows/Linux terminals, copy and paste use Ctrl+Shift+C/V.
+"Keyboard style" decides how workbench input is mapped to the environment. Mac mode maps the common Command combinations of web pages and the editor to Linux controls. Ctrl+C in the terminal still interrupts, and copy and paste in Windows/Linux terminals use Ctrl+Shift+C/V.
 
 "Browser default site" applies to web pages opened afterwards. "Smooth picture" lowers the drawing density to improve scrolling and takes effect on the next environment start after saving. "Project file cache" only appears in Linux environments and is on by default; see [Open projects and edit files](workbench.md#open-projects-and-edit-files). Changes take effect on the next environment start. The browser's own tab layout and site data are managed in the separate browser settings.
 
@@ -105,8 +107,28 @@ Custom settings can adjust the accent color, background, text, sidebar, borders,
 
 When supported, you can "Sync from local Codex" to import appearance preferences, and Cage saves them independently after import. Web pages and editors in the virtual environment keep their own themes.
 
+## Notifications
+
+Open "Settings → Notifications" to set up native system notifications for Claude Code in terminals (supported by the macOS, Windows and Linux desktop apps). Notifications are off by default.
+
+- **Turn finished notifications**: choose "Close" (off, the default), "Only when not focused" or "Always". In "Only when not focused" mode, you get a system reminder when you have switched to another app or are looking at another tab, and you are not disturbed while looking at that terminal. No completion reminder is sent when a turn ends by cancellation or an API error, and at most one is sent per turn.
+- **Waiting for confirmation notifications**: choose "Close" (off, the default), "Only when not focused" or "Always". They remind you when Claude Code in a terminal is waiting for a permission or action to be approved.
+- **System permission**: macOS asks for system authorization only when you turn on any notification on this page, or click "Allow notifications" or "Send test notification". Without authorization, no notifications are shown and no authorization is requested on its own. Linux needs a notification service from the desktop environment, and when none is detected this page shows "The system notification service is unavailable".
+- **Notification sound**: on macOS it controls whether the system default sound is played. On Linux it is shown only when the notification service supports sound. On Windows the notification sound is decided by the system's notification settings, and this page does not show the switch.
+- Clicking a system notification activates the Cage window and switches straight back to the matching terminal. On Windows, when several notifications have not been clicked, a click only brings the Cage window to the front and does not jump to a terminal. Notifications contain only a generic status and the terminal identifier, and carry no prompt or reply text.
+- Only terminals in the local environment are covered, and notifications are sent only to the Cage window on this computer. Nothing is shown when you are connected to a remote host or viewing in a browser or on a phone. When the app starts or reconnects, reminders older than one minute are not sent again.
+- Notification preferences are saved in the configuration directory of the current computer (by default `~/.claude-cage/notifications.json`). Changes take effect immediately without restarting the environment and are kept when the app is updated or reinstalled.
+
+## Interface language
+
+The first time Cage is opened, the interface picks the first supported language in the order of the host's display languages. When there is no match, English is used. The 16 supported languages are the same as the list at the top of the README. [Language list in the README](../../../README.en.md)
+
+The first screen of the Windows setup wizard preselects the system display language. If you choose another one, a first installation carries the chosen language into Cage, and an existing interface language preference stays in use. On macOS the app is copied through Finder, and on Linux it is installed through the system package manager. After installation, open Cage, and the first screen also lets you choose the language.
+
+After you choose a language under "Settings → General → Interface language", the workbench updates immediately and remembers the choice. Choose "Follow system" to go back to automatic selection. Even when an SSH host is connected, the workbench interface still uses this computer's preference. The language of the environment system and the browser is controlled by the "Time zone and language" setting.
+
 ## Time zone, language and remote connection
 
-Automatic time zone and language use the proxy exit for location lookup, and a manual choice is not replaced by the host location. Applying may restart the environment. For details, see [Time zone and exit rules](network.md#time-zone-language-and-exit-rules). On Linux guests, the "System time zone and locale" network check verifies, in addition to variables and configuration files, the actual UTC offset of the process and of the system time zone file. When `/etc/localtime` is a link, its target is verified too. If a file is missing or cannot be read, or the results are inconsistent, internet access stays off, and the check details explain the cause and the differences that were read.
+The automatic time zone and language use the location of the proxy exit, and a manual choice is not replaced by the host's location. Applying may restart the environment. For details, see [Time zone and exit rules](network.md#time-zone-language-and-exit-rules). Besides checking variables and configuration files, the "system time zone and language" item of the network checks also checks the actual UTC offset of the process and of the system time zone file separately. When `/etc/localtime` is a link, its target is checked too. When a file is missing or cannot be read, or the results do not agree, internet access stays off, and the check details give the reason and the differences found.
 
 Phone pairing in "Remote connection" applies to this computer's Cage. Switch back to this computer first, then generate a pairing code or remove a paired phone. SSH hosts are managed in the workbench sidebar. The phone relay and the cloud runtime environment are separate services. See [Phone connection](mobile.md) and [Cloud deployment](cloud.md) respectively.

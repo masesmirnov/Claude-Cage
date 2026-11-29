@@ -1,9 +1,9 @@
 ---
 title: Installation and first launch
-description: Install Cage on your computer, choose a guest system and data disk, and finish the first environment launch.
+description: Install the Cage that fits your computer, choose a data disk and complete the first environment start.
 group: Getting started
 order: 1
-keywords: download install guest macOS Windows Debian Apple Silicon Hyper-V WHPX KVM account password image continue installation
+keywords: download install environment macOS Windows Linux Debian Apple Silicon WHPX KVM account password image continue installation
 ---
 ## Choose an installer
 
@@ -11,13 +11,24 @@ Choose your platform in the [download section of the website](https://claude-cag
 
 | Platform | Requirements and install method |
 | --- | --- |
-| macOS | Apple Silicon, macOS 14+. Open the `.dmg`, drag Cage into "Applications", then launch it from there. Intel Macs are not supported yet. |
-| Windows | Windows 10 22H2 / 11, x64. Run the `.exe` installer, prepare the Hyper-V or Windows hypervisor platform for the guest you choose, and restart if the system requires it. Unsigned preview packages are clearly labeled. |
+| macOS | Apple Silicon or Intel processor, macOS 14+. Download the `.dmg` for `macos-arm64` or `macos-amd64` according to the chip, drag Cage into "Applications" and start it from there. |
+| Windows | Windows 10 22H2 / 11, x64. Run the `.exe` installer, enable "Windows Hypervisor Platform" and restart when the system asks. Unsigned preview packages are clearly marked. |
 | Linux | Debian 12 / Ubuntu 22.04 / 24.04, x86_64. Requires KVM and access for the current user. Run `sudo apt install ./Cage-<version>-linux-amd64.deb` to install the app dependencies, then open it from the application menu. |
 
-Windows ARM64 and Linux ARM64 are not supported yet. For platform dependency details, see the [Windows guide](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/windows.md) and the [Linux guide](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/linux.md).
+Windows ARM64 and Linux ARM64 are not supported yet. For platform dependency details, see the [Windows guide](../windows.md) and the [Linux guide](../linux.md).
 
-The platform selected here is the host that runs Cage. The guest system inside the virtual machine is chosen when you first create an environment. Apple-silicon Macs can use macOS or Debian. Windows 11 Pro, Enterprise and Education with full Hyper-V can use Windows 11 or Debian. Linux hosts can choose a system from the same distribution or Debian 13. For the supported combinations, see [Choose a guest system](guest-systems.md). Cage's macOS 14+ runtime requirement and the system clone conditions are judged separately. The current Mac clone entry requires macOS 26.4+.
+What you choose here is the platform of the computer that runs Cage. The environment is Debian 13 on all three platforms, and there is no system to choose separately. See [Debian environment](guest-systems.md).
+
+### Install from npm
+
+Starting with the official v0.2.2 npm package, a computer with Node.js 20 or later can also install the full version from a terminal.
+
+```sh
+npm install -g claude-cage
+cage --version
+```
+
+npm installs the terminal entry. Type `cage` alone to see the help. When you run `cage version`, the entry looks for a Cage already installed on this computer. If a compatible version exists, it uses the existing installation and account directly. On a new computer it downloads and verifies the official installer of the same version, and on Linux you authorize the APT installation as the system prompts. If an old version already on macOS asks you to upgrade in the workbench first, finish the upgrade and try again. The first download needs an internet connection. `cage update --check` only checks the version and does not trigger an installation even when the native program is not installed yet. After that, `cage update` upgrades the local app. Go to a project folder and run `cage claude` to use the default account, or `cage sarah` to choose the account named `sarah` for just this call. If an old preview version does not support choosing by name, upgrade the workbench as the terminal says. On Linux, to keep an existing `cage` command of the same name on the system, install the npm package into a separate prefix and run `bin/claude-cage` under that prefix. [Terminal usage examples](workbench.md#use-claude-code-in-the-host-terminal)
 
 <figure class="guide-shot">
   <a href="../screenshots/account-setup.jpg" target="_blank" rel="noopener" aria-label="View original: first-time Cage account creation"><img src="../screenshots/account-setup.jpg" alt="First-time Cage account creation" width="2560" height="1764" loading="lazy" decoding="async" /></a>
@@ -26,21 +37,19 @@ The platform selected here is the host that runs Cage. The guest system inside t
 
 ## Create a Cage account
 
-When choosing to sign in with a user name and password, set a user name and a password of at least 8 characters. This account unlocks the current Cage; your Claude subscription is signed in separately inside the environment. Save the recovery key after registering; if you forget the password, you can reset it with the key on the sign-in page. For saving and setting it later, see [account recovery](settings.md#save-the-recovery-key).
+For the first use you create a user name and password, and the password must have at least 8 characters. This account unlocks the current Cage, and a Claude subscription is signed in separately inside the environment. After registering, save the recovery key, which you can use on the sign-in page to reset a forgotten password. For how to save it or set it up later, see [Account recovery](settings.md#save-the-recovery-key).
 
-Newer desktop builds that include trusted local sign-in can also offer "Trust this computer and continue". You can also choose "Use username and password" to follow the flow shown below. Existing password accounts keep their current sign-in method. For the scope of local trust, see [Trusted local sign-in](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/getting-started.md#trusted-local-sign-in).
-
-The full desktop version ticks "Remember me" by default when you create a password account, and you can untick it. For existing accounts, adjust it on the sign-in page or in "Settings → Account". On macOS you can also turn on Touch ID. After a manual lock you still need to verify, and signing out of the account revokes the quick sign-in authorization. The account password does not encrypt the whole project directory or virtual disk.
+The full desktop version ticks "Remember me" by default when the account is created, and you can untick it. When it is ticked, the same system user enters Cage automatically the next time it is opened. A new installation has no way to skip registration. Workspaces created earlier without an account can still be used, and for their scope see [Trusted local sign-in](../getting-started.md#trusted-local-sign-in). For an existing account, "Remember me" can be changed on the sign-in page or under "Settings → Account". In macOS installers that support Touch ID you can also turn on fingerprint unlock. After a manual lock, verification is still required, and signing out of the account revokes the quick sign-in authorization. The account password does not encrypt the whole project directory or the virtual disk.
 
 If you had an account before and the create page appears again, stop and check [Data directory issues](troubleshooting.md#original-account-and-data-seem-to-be-gone).
 
 ## Initialize the system and storage
 
-After your first sign-in, Cage shows a separate initialization screen. First choose the guest system that suits your projects: "Match this computer's system version automatically" or a specific system. Automatic matching shows the matching official image in the next step and installs a clean, separate system. Your personal host files and sign-in data are not copied. Later launches keep the original system and disk, and updating Cage does not replace the guest system.
+After the first sign-in, Cage shows a separate setup screen, and its first step, "System and storage", decides where the environment is stored. The environment is fixed to Debian 13. Later starts use the same environment and disk, and updating Cage does not replace it.
 
 The "Storage directory" field is already filled in with the default location. To change it, edit it directly or click "Choose folder" to select an empty dedicated folder on a local disk. The path is saved when you click "Next: Configure proxy". If the directory is invalid, you stay on this page with a prompt to fix it. In the Windows installer, the program directory and the environment data directory are separate. For example, the app can be on drive C while the environment goes in `D:\CageData`.
 
-With the default configuration on Mac and Linux, environment data is stored in `.claude-cage/state` in the user home folder. On first initialization, the regular Windows installation fills in `CageData` under the install folder by default; for example, if the app is installed in `D:\Cage`, environment data goes to `D:\Cage\CageData`. Without write permission, choose another local folder you can write to in the same field. Existing environments keep their storage location and are not migrated automatically. When updating or installing over an existing installation, `CageData` under the install folder stays in place and does not move with the program files, and the virtual disk path does not change. The account and configuration are still stored in `.claude-cage` in the user folder.
+With the default configuration on Mac and Linux, the environment data is in `.claude-cage/state` in the user's home directory. On the first setup of the released Windows installer, if the app is installed outside `AppData` and temporary directories (for example `D:\Cage`), the default is `CageData` in the installation directory (such as `D:\Cage\CageData`). If the app is installed in `AppData` or a temporary directory, such as `%LOCALAPPDATA%\Programs\Cage`, the default stays `.claude-cage\state` in the user's home directory, so the virtual machine's local sockets are not restricted under `AppData`. When there is no write permission or you need another disk, choose another local folder outside `AppData` that you have permission for in this field. An existing environment keeps using its original storage location and is not migrated automatically, and it can be migrated to another local directory from Settings at any time. During an update or an install over the existing one, `CageData` in the installation directory stays in place and does not move with the program files, and the virtual disk path does not change. The account and configuration are still stored in `.claude-cage` in the user directory.
 
 The initialization page shows the full local path. System images, the later image download cache and the persistent virtual disk all use the same storage location. Files that older versions left in the system cache directory are not moved or deleted automatically. Updating, reinstalling and uninstalling the app keep the environment data directory, so after reinstalling you can continue with the existing data. Do not delete this directory by hand.
 
@@ -48,29 +57,29 @@ Choose a disk that supports permission management and sparse files: NTFS on Wind
 
 ## Import a proxy and start
 
-1. Click "Next: Configure proxy", then add a Clash/Mihomo YAML subscription, a local configuration, or a manual HTTP/SOCKS5 node. For detailed steps, see [Network and proxy](network.md).
+1. Click "Next: set up the proxy". Under "Import from existing proxy software", find the existing configuration and click "Import this configuration", with no need to look for the file yourself. If nothing is found, click "Add source" and use a subscription link, a configuration file or manual nodes. For the detailed steps, see [Network and proxy](network.md).
 2. Choose the final exit and click "Apply proxy". Cage uses its own core and does not automatically adopt the node currently selected in your local Clash.
-3. Check the matching system image, download size and space requirements, then click "Start installation".
-4. Stay on the initialization screen to watch the download, verification, system install and tool configuration progress. After a macOS guest is installed, it signs in automatically and opens each permission page that needs your confirmation. Turn on the matching switch as the screen describes. The "File system extension" button opens the correct panel directly. After system permissions pass, confirm workspace access. If folder authorization is needed, the initialization page provides the authorization window directly. After verification, continue to the network check. On failure, retry following the hint for the current step. "Operation details" shows the specific error and check results, and the full record can be exported under "Logs and diagnostics". An environment that has already finished the system install does not need to be downloaded or installed again.
-5. Once the guest is usable and the network and isolation checks pass, click "Enter the workbench". From then on, opening Cage goes straight into the existing workbench, and when the environment is stopped you can start it directly. If you only need to connect to a remote server, the "Connect to an SSH host only" option on the initialization screen skips the local install.
+3. Click "Start installation".
+4. Stay on the setup screen to watch the download, verification, system installation and tool setup progress. These steps finish on their own, and specific instructions are shown when you need to do something. On failure, retry as the current step says. "Operation details" shows the specific error and check results, and the full record can be exported under "Logs and diagnostics". An environment whose system installation is finished does not need to be downloaded or installed again.
+5. After the network and isolation checks pass, click "Enter the workbench". Later, opening Cage goes straight to the same workbench, and a stopped environment can be started and used directly. If you only need to connect to a remote server, "Connect to an SSH host only" on the setup screen skips the local installation.
 
 Installation, startup and project sharing do not require changing the host's global Git configuration, and do not require upgrading Git for bare repository protection.
 
 ## What to expect during first launch
 
-The first installation depends on the guest system. The clone entry first reuses verified matching material and downloads the official image if it is missing. macOS uses Apple IPSW. Windows clones use the matching Microsoft ESD, and manual installs can use an official ISO. Linux clones use the cloud image of the matching distribution. The Debian 13 base image is about 320–325 MiB, and development tools are installed separately. For image sources, system licenses and storage requirements, see the [guest system guide](guest-systems.md#download-size-and-disk-space).
+The first installation downloads the Debian 13 base image (about 320–325 MiB), then installs the browser, editor and development tools. For image sources and storage requirements, see [Download size and disk space](guest-systems.md#download-size-and-disk-space).
 
-System images, the image version catalog, and the macOS app and development toolkit prepared on the host are downloaded through the host network and follow the host proxy settings. If no proxy is configured, they connect directly to official sources. When using Clash and similar software, you can turn on its system proxy or TUN. The actual exit is decided by that software's rules for the download sites. If the selected host proxy connection fails, or an explicitly configured PAC fails to resolve, the download reports an error and does not fall back to a direct connection automatically. Processes and downloads inside the guest use Cage's own proxy. For the choice of official sources and fallback images, and platform settings, see [Image download network](network.md#download-network-for-system-images).
+The system image is downloaded through the host network and follows the host's proxy settings. Without a proxy it connects directly to the official source. With software such as Clash, you can turn on its system proxy or TUN, and the actual exit is decided by that software's rules for the download site. When the chosen host proxy fails to connect or an explicitly configured PAC fails to resolve, the download reports an error and does not fall back to a direct connection. Processes and download tasks inside the environment use Cage's own proxy. For the choice between the official source and backup mirrors and the platform settings, see [Download network for the system image](network.md#download-network-for-system-images).
 
-The Debian initial virtual disk is capped at 24 GiB, while macOS and Windows need more space for the system and development tools. Actual usage grows with installation and use, so check the requirements of the version you selected before you create it. Claude Desktop is downloaded separately as needed. Later launches reuse tools, files and sign-in data.
+The initial virtual disk capacity limit is 24 GiB, and actual usage grows with installation and use. Claude Desktop is downloaded separately on demand. Later starts reuse the tools, files and sign-in data.
 
-When the app prepares packages with a fixed digest (the Linux development toolkit, the macOS app and development toolkit, and the Windows native toolkit), it tries a segmented download over up to 4 connections once 8 MiB or more remains. Small files, files whose length cannot be determined, and servers without range support use a single connection. Every connection follows the proxy settings of its download task. After all data is received, the whole file is verified, and it is used for installation only if verification succeeds.
+When the app prepares development tool packages with a fixed digest and at least 8 MiB is left to download, it tries a segmented download with up to 4 connections. Small files, files whose length cannot be obtained and servers without range support use a single connection. All connections use the proxy settings of the matching download task, the whole file is verified after everything is received, and it is used for installation only after verification succeeds.
 
-Claude Code and Claude Desktop look up the official latest version at the time they are actually downloaded and installed, and a newer version that is already installed is kept. The environment versions page shows this download policy, and the version number in the guest is whatever was actually installed.
+Claude Code and Claude Desktop query the latest official version when they are actually downloaded and installed, and a newer version already installed is kept. The environment versions page shows this download policy, and the version numbers in the environment are those actually installed.
 
-If a download is interrupted, check the error, fix the network or disk space, then click "Continue installation". Existing sequential progress and saved segments are used to resume, and segments keep being reused even when less than 8 MiB remains. If the digest does not match or the server does not support resuming, that file is downloaded again from the start. The official latest installers of Claude Desktop and Chrome have no digest fixed in advance, so after an interruption the whole installer may need to be downloaded again. Do not fix install failures by emptying `.claude-cage` or rebuilding the account.
+When a download is interrupted, read the error, fix the network or disk space, then click "Continue installation". Existing continuous progress and saved segments are used to resume, and segments are still reused even when less than 8 MiB is left. When the digest does not match or the server does not support resuming, that file is downloaded from the start. The latest official Claude Desktop installer has no digest fixed in advance, so after an interruption the whole installer may need to be downloaded again. Do not try to fix a failed installation by emptying `.claude-cage` or recreating the account.
 
-During download, the app shows received bytes, the total available and sampled speed. Verification shows its processing progress separately. System recovery and tool installation without a measurable total show the stage instead. Continuing the installation keeps the original installation identity, system choice and created disk.
+During a download, the received bytes, the total when available and the sampled speed are shown, and verification shows its own progress. Tool installation shows the stage when there is no measurable total. Continuing the installation uses the original installation record and the disk already created.
 
 <figure class="guide-shot">
   <a href="../screenshots/windows-native-download.png" target="_blank" rel="noopener" aria-label="View original: first image download progress in the Windows native app"><img src="../screenshots/windows-native-download.png" alt="First image download progress in the Windows native app" width="753" height="347" loading="lazy" decoding="async" /></a>

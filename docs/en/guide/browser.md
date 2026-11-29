@@ -7,13 +7,9 @@ keywords: Chromium browser settings incognito cookies extensions plugins ZIP boo
 ---
 ## Open web pages and browser settings
 
-Click "Browser" in the sidebar, enter a site in the address bar, and use the plus button at the top to open a new page. The `claude.ai` entry opens the Claude website directly. `localhost` refers to the current Cage guest, so start preview servers from the Cage terminal.
+Click "Browser" in the sidebar, use the address bar to visit sites, and the plus at the top creates a new page. The `claude.ai` entry opens the Claude website directly. `localhost` belongs to the current Cage environment, and preview servers have to be started from a Cage terminal.
 
-**macOS guests** show the full Google Chrome window in the workbench. Use Chrome's own address bar, tabs and menus to browse, bookmark or sign in to sites. After the environment components are updated, Chrome keeps using the existing browser data in the guest. Pages you saved in Cage before can be opened from "Bookmarks" above the window. To use passwords already in the Cage vault, open the password vault in Settings, verify, and copy them into Chrome. When Claude Code starts an account authorization, a separate temporary window opens and closes after the authorization finishes or is canceled. If Claude Desktop asks the system to open an external sign-in link, it uses the default browser set in the virtual Mac.
-
-During a full network check of a macOS guest, Chrome temporarily opens the check page and actually reads the page's language, time zone and network exit. You can close the check page during everyday use. The browser process and profile settings are checked in the background. If Chrome restarts or the settings change, check again when prompted.
-
-The steps below apply to guests that use the Cage address bar. The browser menu to the right of the address bar offers settings, private mode, site data and more. The browser settings page can search "New tab, Appearance, Privacy and site data, Extensions, About the browser". The default new tab address applies to tabs opened afterwards; the horizontal or vertical tab layout takes effect immediately and is saved in the current client.
+The browser menu to the right of the address bar offers settings, incognito, site data and other actions. The browser settings page can search "New tab, Appearance, Privacy and site data, Extensions, About the browser". The default new tab address affects tabs created afterwards. The horizontal or vertical tab layout takes effect immediately and is saved in the current client.
 
 Closing the browser view only returns you to the previous workspace, and pages and sign-ins stay open. To end an incognito session, close all incognito tabs or stop the environment.
 
@@ -27,15 +23,13 @@ On Linux environments, the browser and Claude Desktop render at the density of t
 
 New setups turn on "Settings → General → Prefer smoothness" by default. On high-DPI screens it renders at three quarters of the screen pixels, which cuts the pixel count on a 2x screen by about 44%. Regular screens already use the fewest pixels, so they do not change. Turn it off if you need finer detail. The setting takes effect the next time you start the environment. Existing setups keep their original quality.
 
-Rendering at the screen's density is enabled by environment component updates and requires `xsettingsd` in the environment. Environments with Claude Desktop installed get it immediately. Environments that only use the browser get it after the next environment tools update. Until then, and on Windows guests, the picture keeps rendering at a fixed 1.5x or 2x.
+Per-screen rendering is enabled with an environment component update and needs `xsettingsd` in the environment: an environment with Claude Desktop installed gets it right away, and an older environment that only uses the browser gets it after the next environment tools update. Until then the picture keeps using fixed 1.5x or 2x rendering.
 
-The browser in Linux environments scrolls by the actual distance of a touchpad swipe: the page follows your fingers and stops when they stop, instead of chasing in fixed steps and overshooting. Mouse wheels with notches keep notch-by-notch scrolling and the page's own smooth animation; macOS already converts wheel notches into distance, so it also scrolls by distance. The old notch-by-notch behavior is kept when the pointer is over a dropdown list or menu, in split view or with developer tools open, and when scrolling while holding a modifier such as Ctrl or Shift. This behavior is enabled by environment component updates; old components keep notch-by-notch scrolling.
-
-In macOS and Windows guests, the browser scrolls by the actual distance of the wheel or trackpad. While you scroll, the picture updates at up to 60 Hz. About 1 second after you stop, it returns to 30 Hz, and when still, it slows frame updates further. This behavior takes effect after the guest components are updated. Older components keep scrolling in fixed steps.
+The browser scrolls by the actual distance of the trackpad swipe: the page follows the finger and stops when you stop, without catching up in fixed steps and overshooting. A mouse wheel with notches keeps step-by-step scrolling and the page's own smooth animation. A macOS host already converts wheel notches into distance, so it scrolls by distance too. When the pointer is over a dropdown list or menu, when split view is used or developer tools are open, and when scrolling with a modifier key such as Ctrl or Shift held, the original step-by-step way is still used. This behavior is enabled with an environment component update, and old components keep step-by-step scrolling.
 
 The download button to the right of the address bar opens the file list at the top right, where you can see download progress, use Save as, open the file or show it in its folder; failed saves can be retried. Long lists scroll inside the panel; click outside or press Esc to close it.
 
-Under "Privacy and site data" in the browser settings, you can also find "Site permissions" and "Clear browsing data", which open the matching Chromium pages. Decide on permissions such as camera and microphone based on the devices the environment actually has. "Search engine" and "Download settings" under "About browser" open more native browser options. Seeing these options does not mean Cage has connected every device capability.
+"Privacy and site data" in the browser settings also offers "Site permissions" and "Clear browsing data", which open the matching Chromium pages. The microphone is connected on demand: audio is captured from the host only when a web page or software in the environment actually starts recording (the status bar at the bottom shows an in-use indicator at the same time), and the host microphone is released as soon as recording stops, the account is locked or the environment is stopped. Cameras and other hardware devices are not passed through. "Search engine" and "Download settings" under "About the browser" open more native browser settings. A web page showing these options does not mean Cage has connected every device capability.
 
 ## Bookmarks and tabs
 
@@ -53,9 +47,13 @@ Cookies, sign-ins and site storage for regular and incognito sessions are kept s
 
 Incognito sessions still use the same proxy exit, so websites and the proxy service can still see requests. Hiding a window does not end a background incognito process.
 
-## View and clear cookies
+## View, edit and clear cookies
 
-Open "Manage cookies" from the browser menu to view cookies for the current site or all sites. Search by site or name. You can view values, delete a single cookie, or clear all cookies for the current site or the current session.
+Open "Manage cookies" from the browser menu to view the current site or all sites, search by site or name, view values, add or edit a single cookie, delete one, delete several after selecting them, or clear all cookies of the current site and the current session.
+
+On a site's page, click "Add cookie", or click the edit button of one of the current site's cookies, fill in the name, value, domain, path, Secure, HttpOnly, SameSite and expiry time, then save. The value is masked by default and visible after you tick "Show value". Adding and editing are limited to the site of the current tab and its session: a domain set to the current host name applies to that host only, and the current host name or a parent domain starting with "." also applies to subdomains. Other sites, parent domains of IP addresses and public suffix domains like co.uk are rejected. The name and value together must not exceed 4096 bytes, cannot contain control characters or semicolons, and the name cannot contain an equals sign. The `__Secure-` prefix requires Secure, and the `__Host-` prefix also requires the path `/` and no parent domain. SameSite=None requires Secure. When editing changes the name, domain or path, the new entry is saved first and the original is then deleted. Partitioned cookies cannot be added or edited yet and can be viewed or deleted. Sign-in authorization tabs do not offer cookie management.
+
+Tick individual cookies, or tick "Select all current search results", then click "Delete selected" and confirm. Select all covers every page of the search results, and paging keeps the selection. Changing the search, switching the site scope or refreshing the list clears the selection. Special partitioned cookies that cannot be located individually have selection and single deletion disabled, and you need "Clear all sites".
 
 Clearing only affects the regular or incognito session that the current tab belongs to. **A search filter does not narrow what gets cleared.** Check the site and session before you confirm. You may need to sign in again after clearing. Clearing cookies does not also delete the site's localStorage.
 

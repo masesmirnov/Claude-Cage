@@ -4,19 +4,21 @@ Start by finding the symptom you are seeing. After a fix, use the retry, recheck
 
 ## Task exits with 137, or internal network drops after heavy tasks
 
-137 usually means the process was forcibly killed. The exit code alone can't show whether memory ran out. Go to "Settings → Environment and recovery → Compute resources" to check the OOM count, memory limit and usage since this environment started. Then export a diagnostic log. If the OOM count went up, the guest killed a process for lack of memory. If it didn't, check for timeouts, task cancellation or other sources of forced termination.
+137 usually means the process was killed, and the exit code alone does not tell you whether memory ran out. Under "Settings → Environment and recovery → Compute resources", look at the OOM count since this environment started, the memory limit and the usage, then export the diagnostic logs. A higher OOM count confirms that the environment ended a process for lack of memory. If it did not go up, also look into timeouts, canceled tasks or other sources of a forced kill.
 
 Automatic resource management grows and reclaims memory within the startup capacity. If a running older environment still uses a smaller limit, save your content first, then click "Restart and apply automatic resource settings". The restart stops running commands. When you hit the limit, reduce parallel rendering or build jobs. Automatic management cannot make limited memory handle unlimited work.
 
-Heavy tasks can stop the guest or browser from responding to network checks in time. That makes Cage revoke internal internet access authorization. When the task recovers, a full recheck runs automatically, and access is restored only if all checks pass. A manual pause is not lifted automatically. If the network still does not recover, check the failed items, the selected proxy and the exit rules. Don't assume a host network failure just from the disconnection. For resource metrics and platform scope, see [Maintenance and resources](guide/maintenance.md).
+A heavy task may keep the environment or browser from answering the network check in time, which makes Cage withdraw the internal internet authorization. The recovery task runs a full recheck automatically, and access is restored only when every check passes. A manual pause is not lifted automatically. If the network is still not back, look at the specific failed items, the selected proxy and the exit rules. Do not conclude from the outage alone that the host network is at fault. For resource metrics and platform scope, see [Maintenance and resources](guide/maintenance.md).
 
 ## Download or installation problems
 
 **GitHub shows 404, or you cannot see the installers.** The repository and public release attachments need no repository access. On the [project homepage](https://claude-cage.com/#download), click "Download the app" and choose your platform, and check that the network and link are complete. macOS uses `.dmg`, Windows uses the `.exe` installer, and Debian/Ubuntu Linux uses `.deb`. The source archives in a Release are for development and cannot be used as installers; platforms without a public installer have install and build instructions instead.
 
-**The Mac says the app is damaged, can't be verified, or isn't supported.** Confirm you have Apple Silicon and macOS 14+. Download the complete installer for the matching Release again, and check that Release's signing and notarization notes and checksum files. When you report the problem, keep the system message exactly as shown. Don't hide a release problem by turning off Gatekeeper or removing the quarantine attribute.
+**The Mac says the app is damaged, cannot be verified or is not supported.** Make sure you use macOS 14+ and that the downloaded DMG matches the chip (`macos-arm64` for Apple Silicon, `macos-amd64` for Intel). Download the complete installer of that release again and check the release's signature, notarization notes and checksum file. Keep the original system message when you report the problem. Do not hide a release problem by turning off Gatekeeper or removing the quarantine attribute.
 
-**Windows shows an unknown publisher, or Linux won't install.** For the publisher limits and tested scope of unsigned Windows preview builds, see the [Windows guide](windows.md) and the matching release notes. Don't treat it as a signed version. On Linux, first confirm you're using Debian 12 / Ubuntu 24.04 x86_64. Install the `.deb` dependencies through APT, then check KVM permissions as described in the [Linux guide](linux.md).
+**Windows shows an unknown publisher, or Linux cannot install.** For the identity limits and tested scope of unsigned Windows preview packages, see the [Windows guide](windows.md) and the matching release notes. Do not treat such a package as a signed version. On Linux, first make sure you use Debian 12 / Ubuntu 22.04 / 24.04 x86_64, install the dependencies of the `.deb` through APT, and check KVM permissions as described in the [Linux guide](linux.md).
+
+**The home page says the macOS / Windows / Ubuntu guest is no longer supported.** The current version only uses the Debian 13 environment. The old system's disk and files stay on the computer as they are, and Cage does not delete them. An old Ubuntu environment blocks the creation of the new one, so click "Keep the old Ubuntu environment and create Debian" on the home page. For how this is handled, see [Other systems created by earlier versions](guide/guest-systems.md#other-systems-created-by-earlier-versions).
 
 **The proxy core is missing.** The full app includes Mihomo. Reinstall the full installer for your platform, and don't copy only the command-line files from it. Use the full installer for your platform.
 
@@ -70,19 +72,19 @@ If a language pack download fails, check the proxy and operation details, then t
 
 ## Subscription import fails, or no nodes appear after import
 
-Clash/Mihomo YAML that contains `proxies` or `payload` is supported. Base64 lists, node share links, and configs with only remote providers are not supported formats. Check that you have the node subscription URL. Don't use a website login page as the subscription URL, and don't submit a private subscription to an online converter or to an Issue.
+A Clash/Mihomo YAML with `proxies` or `payload` is supported, and you can also paste supported plain-text node share links, one per line. If the provider returns one whole Base64-encoded list, or the configuration only references remote providers, get a configuration that contains specific nodes. If you see a notice about a local proxy port, follow the [proxy chain migration steps](guide/network.md#migrate-a-proxy-chain-from-the-original-client-to-cage). Check that what you have is the node subscription URL. Do not use a website's sign-in page address as a subscription URL, and do not submit a private subscription to online conversion sites or issues.
 
 A proxy chain must reference specific nodes from the same source. Selecting groups and DIRECT links is rejected. Protocol-specific fields must also pass validation by the bundled Mihomo core. The error details can help you find missing fields.
 
 ## Startup stuck at preparing the environment
 
-The first start downloads the Linux image and installs developer tools. Speed depends on your network. Click "Operation details" to see the current stage and errors. If it's still downloading or installing, keep the window open and wait. After a failure, check the proxy node and disk space first, then start again.
+The first time, the Linux image is downloaded and the development tools are installed, and the speed depends on the network. Click "Operation details" to see the current stage and errors. If it is still downloading or installing, keep the window open and wait. After a failure, check the proxy node and disk space first, then start again. If the error says "Cannot connect to the host proxy", the host proxy port used for the image download did not respond: the image is downloaded by the host through the system proxy or the `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` environment variables, not through a Cage node, so switching nodes does not help. Make sure these settings point to a running proxy port. On macOS, an old value left by `launchctl setenv` applies to every graphical app. Check it with `launchctl getenv HTTPS_PROXY`, clear it with `launchctl unsetenv`, then reopen Cage. If the error says "Cannot resolve the host proxy settings", the host's system proxy or automatic proxy (PAC) settings could not be read or resolved. Cage does not switch to a direct connection. Check the system proxy and PAC settings and the proxy software that provides them, or set `HTTPS_PROXY` and continue the installation.
 
 Linux images with pinned digests, plus the code-server, mise and Claude Code native packages, keep unfinished downloads and retry a limited number of times. On the next start, Cage tries to resume. If the server doesn't support resume, the file is downloaded again. A file is used only after full verification passes. APT uses its own package cache and download retry mechanism. Don't clear the personal data folder or rebuild the account to fix a download failure.
 
-APT 3.0.3 on Debian 13 can pile up many `Tried to start delayed item` warnings during download retries and run out of memory. Before installing dependencies, Cage upgrades older APT to at least 3.0.4. If the official security source is temporarily unreachable, later installs stop, so check the proxy and try again. Repeated log lines are shown as the first line plus a repeat count. A task is complete when the install process exits. If mirrors keep failing, unreachable sources are skipped. To pin the official source, set the guest mirror preference as described under [What is downloaded on first start](getting-started.md#what-is-downloaded-on-first-start).
+APT 3.0.3 in Debian 13 can pile up a large number of `Tried to start delayed item` warnings during download retries and run out of memory. Before installing dependencies, Cage upgrades an old APT to at least 3.0.4. When the official security source is temporarily unreachable, the rest of the installation stops, so check the proxy and try again. Repeated log lines are shown as the first line and a repeat count, and the task is finished when the installation process exits. When a mirror keeps failing, the unreachable source is skipped. To use only the official source, set the mirror preference as described in [What the first start downloads](getting-started.md#what-is-downloaded-on-first-start).
 
-Image and development tool downloads retry after 60 seconds without new data. Downloads of code-server, mise, GitHub CLI and the Claude Code native package in Linux environments also detect sustained low speed: a single connection below 1 KiB/s for 60 seconds is retried, and segmented downloads are checked per connection. Tool packages with a mirror try the mirror after the first download from the official source fails, each side keeping its own download progress; after the mirror fails, the download resumes from the official source. APT uses its own timeout and retry rules.
+Image and development tool downloads retry when no new data arrives for 60 seconds in a row. Downloads of code-server, mise, GitHub CLI and the native Claude Code package also detect sustained low speed: a single connection retries when it stays below 1 KiB/s for 60 seconds, and a segmented download checks each connection. Tool packages that have a backup source try it after the first download from the official source fails, and each side keeps its own download progress. After the backup source fails, the download resumes from the official source. APT uses its own timeout and retry rules.
 
 File transfers have no total download time limit; establishing a connection still has its own timeout. After automatic retries run out, the install page keeps the failure information, and clicking "Continue installation" tries again and reuses the saved download; after repeated failures you can still continue by hand.
 
@@ -92,10 +94,34 @@ File transfers have no total download time limit; establishing a connection stil
 | `Download interrupted; partial data is saved` or `partial data retained` | The unfinished file is kept. Try again after the network recovers. Operation details show the retry count or the number of bytes saved. |
 | `checksum mismatch` | The file failed the integrity check, so the install was rejected, and the damaged unfinished file is removed. A retry downloads it again. Don't skip the check. |
 | NodeSource public key download failed | The download retries a limited number of times, and any existing public key is kept until it succeeds. If it keeps failing, check the connection from the node to `deb.nodesource.com`, then try again. |
-| `APT failed`, followed by `oom_kill before` / `after` | The installer records the OOM counts before and after the failure, a memory summary at that point, and the kernel OOM log. Export a diagnostics bundle for maintainers to review. An increased count means the guest hit an OOM during that period. The killed process is shown in the kernel log. |
+| `APT failed`, followed by `oom_kill before` / `after` | The installer recorded the OOM counts before and after the failure, a memory summary at the time of the failure and the kernel OOM log. Export a diagnostics bundle for the maintainers to judge. A higher count means the environment had an OOM in that period, and the kernel log shows which process was ended. |
 
 You can stop the environment while it is starting or checking. If a network setting needs a restart, save your files first. Don't run several installer copies at once, or edit the private config while it is running.
 
+## The environment cannot start when the user directory contains a space
+
+Cage creates an internal transfer directory next to the configuration directory (`%USERPROFILE%\.claude-cage-downloads` by default) and shares it into the environment through Lima. Lima cannot share a directory whose path contains a space, so the environment cannot start when the Windows account name contains one (for example `C:\Users\Jae Young`). At startup Cage points straight at this directory. Earlier versions finish the base system installation first and only then report "exit code 1, no recognizable cause returned", and the operation details end with `project path contains whitespace, which Lima cannot mount`.
+
+The fix is to move the whole configuration directory to a path without spaces, then have Cage use the new location. The account, settings, proxy and the downloaded base system all move with the directory, and you do not need to create the account again.
+
+1. Stop the environment in Cage, quit Cage from the system tray, and make sure in Task Manager that no `cage.exe` or `mihomo.exe` is still running.
+2. Move the configuration directory within the same disk. Copying or moving across disks changes the file permissions, and Cage refuses to use private files with unexpected permissions.
+
+   ```powershell
+   New-Item -ItemType Directory C:\CageData
+   Move-Item -LiteralPath "$env:USERPROFILE\.claude-cage" -Destination C:\CageData\.claude-cage
+   ```
+
+3. Delete `C:\CageData\.claude-cage\environment.json`. It records the original internal transfer directory with the space, and after you delete it, Cage generates it again for the new location. If the file has an `identity_directory` field, the environment has run in another location before. In that case keep the file, export a diagnostics bundle and report it.
+4. Set `CLAUDE_CAGE_CONFIG` for the current user, then sign out of Windows and sign in again so the Start menu and desktop shortcuts read the new setting:
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('CLAUDE_CAGE_CONFIG', 'C:\CageData\.claude-cage\config.json', 'User')
+   ```
+
+5. Open Cage, unlock with the original password and start the environment. The downloaded base system is reused, and Cage only has to create the environment in the new location.
+
+The original `%USERPROFILE%\.claude-cage-downloads` can be deleted if it is empty. Later starts, updates and maintenance should all keep using the same `CLAUDE_CAGE_CONFIG`. To go back to the default location, quit Cage first, move the directory back, then delete this user environment variable.
 ## Node is applied, but internet access is still offline
 
 "Applied" means the proxy core selected the node successfully. The workbench's network checks still need to pass. Click the network status at the bottom to see failed or unknown critical checks:
@@ -105,13 +131,14 @@ You can stop the environment while it is starting or checking. If a network sett
 | Exit IP or region doesn't match the rule | Switching the final exit uses that node's binding automatically, and a node is checked and bound on first use. If the same node's IP has changed, confirm it and then edit it under "IP change rules". A recheck keeps the original binding. |
 | Matches a mainland China network range, or is located in mainland China | Switch to a non-mainland exit. Static IP and any-region settings can't bypass this. If you think the location is wrong, keep the check report and exit details for review. |
 | Proxy unavailable, or core not ready | Apply the node again on the proxy page, or go to "Diagnostics" to check the core status and restart the Cage core. |
+| A TLS / gRPC node keeps timing out during the handshake (the core log reports `connect error: context deadline exceeded`) | The built-in core built with Go 1.26 sends a larger post-quantum TLS ClientHello by default. For nodes such as VMess/VLESS/Trojan without `client-fingerprint`, try adding `client-fingerprint: safari` or `firefox` to the node YAML, then import and apply again. See [Handshake timeout on TLS nodes without client-fingerprint](guide/network.md#handshake-timeout-on-tls-nodes-without-client-fingerprint). |
 | Port already in use | In the proxy's "Diagnostics", choose an unused, separate port for Cage. You don't need to stop other proxies on this computer. Changing the port requires restarting the environment. |
 | The exit IP was measured, but the location lookup failed | Cage tries the next location service when one fails; retry or change the node. Every mode must confirm a non-mainland exit; a manual time zone, language, static IP or unrestricted region cannot skip the country or region check. |
 | Proxy infrastructure DNS unavailable | Make sure the host can reach Cloudflare or Alibaba DoH. Cage tries both in parallel. Business DNS settings don't change how node domains are resolved at startup. |
 | Paused, or the check report has expired | Confirm the config, then recheck. Internet access is restored only after critical checks pass. |
 | Temporarily offline after the host network changed | Wait for Cage to rebind to the current physical network adapter and finish its checks. If you paused it manually before, you still need to recheck it yourself. |
 
-The location lookup goes through the selected proxy and sends the measured exit IP to ipwho.is, IP.SB, ipwhois.app, GeoJS and ipapi.co in turn, stopping as soon as it gets a valid location. Each service is given at most 8 seconds, so the five sequential lookups take at most about 40 seconds, also limited by the time left in the current check; when all services fail it does not fall back to a direct connection.
+The location lookup goes through the selected proxy and sends the measured exit IP to ipwho.is, IP.SB, ipwhois.app, GeoJS and ipapi.co in turn, stopping as soon as a valid location is returned. Each one waits at most 8 seconds, so the five lookups in series take at most about 40 seconds, also limited by the time left in the current check. When all services fail, it does not switch to a direct connection. If you explicitly turned on "ipinfo.io as a backup service for exit location lookup" under "Settings → Network and proxy" (off by default), the same exit IP is also sent to ipinfo.io through the selected proxy after all five fail, waiting at most 8 more seconds. Its result is used only for the country or region decision. The interface shows the two-letter code, the state, province and city stay empty, and exit rules limited by state, province or city keep internet access off in this case.
 
 While offline, you can still use the terminal, shared files and local services in the Linux environment. The green shield means the current state and checks have passed. It does not show account eligibility or platform risk.
 
@@ -121,7 +148,7 @@ If "Check or monitoring authorization expired" keeps appearing, record when it g
 
 Click "Restore browser". This tries to restore the display connection, and existing terminals keep running. If the whole workbench says the connection was interrupted, reopen the app first. If it still fails, check "Operation details".
 
-Visiting `localhost` in the Cage browser connects to the currently selected guest. Dev servers must be started in a Cage terminal. A port with the same number running on the host is in a different address space. When public UDP, IPv6 or direct LAN connections are restricted, related tools may also fail to connect. For private network connections you turn on yourself, see [Tailscale troubleshooting](guide/troubleshooting.md#tailscale-sign-in-or-ssh-failure).
+When you open `localhost` in the Cage browser, you connect to the current Cage environment. Dev servers have to be started in a Cage terminal. A port with the same number running on the host is not in the same address space. When public UDP, IPv6 or direct LAN connections are restricted, related tools may also fail to connect. For private network connections you turn on yourself, see [Tailscale troubleshooting](guide/troubleshooting.md#tailscale-sign-in-or-ssh-failure).
 
 ## Upload window still shows Cage's internal folder
 
@@ -129,15 +156,17 @@ First update Cage's environment components. For Claude Desktop, also save your w
 
 ## Desktop text is too large, or the display ratio is off
 
-First set "Display size" in the top right to 100%. The display adjusts automatically when the window or sidebar changes. If you need more space for content, choose 90% or 75%. If you see "The view size could not be synced", click "Retry resizing". If it still doesn't recover, save your work, close Claude Desktop and reopen it so the current environment's app scaling settings take effect.
+The view adapts automatically when the window and sidebar change. Text or interface zoom can be adjusted or reset inside Claude Desktop with `Ctrl`/`Cmd` + `+`, `-` and `0`. When "The view size could not be synced" appears, click "Retry resizing". If that does not help, save your work, close Claude Desktop from the left sidebar and open it again so the app zoom parameters of the current environment take effect.
 
-Older builds' size control scripts can be affected by mise initialization in the guest's zsh and keep returning a resize failure. In that case, use a Cage build that includes the fix to the control script. The fix works with existing guest configs and explicitly chooses the script interpreter at the control entry point.
+The size control script of older builds can be affected by the mise initialization in the environment's zsh and keep returning a resize failure. In that case you need a Cage build that includes the fix for the control script. The fix is compatible with existing environment configurations and names the script interpreter explicitly at the control entry.
 
 Google sign-in and external links in Desktop open in the Cage browser, and the interface should switch to the matching tab automatically. After the sign-in callback completes, you return to Desktop. In older versions that open the page only in the background, first click "Browser" in the sidebar to continue.
 
 ## Claude sign-in or request failed
 
 Cage does not read the Claude sign-in on the host automatically. Run `claude` in a Cage terminal, then complete authorization in the Cage browser as prompted. If you need to open the link manually, copy the full authorization link into the Cage address bar.
+
+When web authorization is blocked, first note whether the verification box did not load, whether you keep coming back to the verification box after verifying by hand, or whether an account or region notice appears after returning to Claude. Cover the full Cloudflare Ray ID when you report publicly. [Troubleshoot by web sign-in stage](guide/troubleshooting.md#where-web-sign-in-stops)
 
 Confirm that the workbench's critical checks pass, then check the account's own eligibility and the error Claude returns. Being able to open the sign-in page only proves the page is reachable. This usage path succeeds only after authorization completes and one real model request works. When you report it, keep the error type, and hide the email, authorization link, tokens and session information.
 
@@ -171,7 +200,9 @@ The node list, the current selection and the actual exit are all maintained by C
 
 Open "Settings → Environment and recovery → Logs and diagnostics", click "Export diagnostics bundle", and choose a save location on this computer. macOS, Windows and Linux use the same entry point. You can export local logs even when the environment is stopped. The bundle is not uploaded automatically.
 
-Logs automatically mask common passwords, tokens, auth headers, URLs, emails, IPs and local paths before they are written. Host logs are capped at 40 MiB. The guest Cage service log budget is 10 MiB, and logs are kept for up to 14 days. The bundle includes redacted logs, versions and collection status. It does not collect terminal content, project files or the full config. For existing environments, the guest log settings take effect with the environment component update.
+Before logs are written, common passwords, tokens, authentication headers, URLs, emails, IPs and local paths are masked automatically. Host logs are limited to 40 MiB, Cage service logs inside the environment have a budget of 10 MiB, and logs are kept for at most 14 days. The diagnostics bundle contains masked logs, versions and collection status, and does not collect terminal content, project files or the full configuration. The log configuration of an existing environment takes effect with an environment component update.
+
+When you look back at a network outage, locate the events by the time of the failure, then check when the most recent safety check was generated. [Compare the time fields in the diagnostics bundle](guide/troubleshooting.md#export-diagnostics-and-feedback)
 
 If the app window won't open, run `cage diagnostics --json /absolute/path/cage-diagnostics.zip`. Inside the macOS app, the command is at `Cage.app/Contents/Resources/cage`. On Windows, it's at `resources\cage.exe` in the install folder. On Linux, it's `cage` in the app folder. You can still export local logs when the control service can't be reached. The file must be saved to an absolute path on this computer. For technical details, see [Troubleshooting and diagnostics](guide/troubleshooting.md).
 

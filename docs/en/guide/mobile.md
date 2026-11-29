@@ -100,8 +100,6 @@ Install and sign in to Claude Desktop inside the Cage environment on the compute
 
 The newer phone client automatically reads the screen pixel density, so the remote picture matches the current display resolution. The shared window is re-laid out to the phone's width, and the computer shows that layout in sync. To see details, tap "Zoom to read" and drag to view parts of the screen. When you leave the Desktop page on the phone, the computer's size is restored, and the app and tasks on the computer keep running. When you need to sign in again or use the local file picker, do it on the computer.
 
-The phone Desktop on Windows guests is connected to the shared window, focus and size protocol. Older guest components prompt for an update, and after the screen locks you need to unlock the bound account on the computer. It has passed the production interface and isolated graphics protocol checks. The full flow for the official Windows Claude window, real mouse and screen lock, and a physical phone WebView still needs verification. The usable scope depends on the computer build, guest components and platform verification.
-
 ## Network drops, switching devices and revoking
 
 After a brief network drop, stay on the current session. When the network comes back, the latest progress is read and the computer's identity is checked again. Input drafts are kept. If the connection drops while sending or approving, check the host record first to avoid repeating the action. A task the host has already accepted keeps running.

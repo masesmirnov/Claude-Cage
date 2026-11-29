@@ -1,50 +1,48 @@
-# Development build of a native macOS guest on Intel Macs
+# Building and verifying on Intel Macs
 
-This is an experimental native Intel route; the support scope of public releases is still defined by the release notes. For the macOS guest route, both host and guest need macOS 15.4 or newer; upgrading to 26.4 is not required. The separate package also offers Debian 13 and Ubuntu 22.04 x86_64 guests, which keep the existing Linux workbench; the minimum host version for the Linux route is macOS 14.
+Public releases provide the Intel Mac installer `Cage-<version>-macos-amd64.dmg`. Like the Apple Silicon one, it is signed with Developer ID and notarized, and supports in-app updates. The environment on an Intel Mac is also Debian 13 (x86_64) with the same workbench as on other platforms. The minimum host version is macOS 14, and hardware virtualization has to be available (`sysctl kern.hv_support` is 1). This document covers source builds, CI and the acceptance scope.
 
 ## How it runs
 
-Intel uses QEMU's Hypervisor.framework hardware virtualization and Apple Paravirtualized Graphics. Apple Silicon keeps using Virtualization.framework. Both share Cage's account, first authorization, workbench, project sharing and network check flows.
-
-The installer downloads the full Intel InstallAssistant and the signed recovery environment from Apple, verifies the package signature and per-chunk digests, and installs onto a new virtual disk. It matches the host version first; when Apple no longer offers that patch version, it shows and picks a compatible update of the same major version. Host accounts, app data and sign-in state are not copied.
-
-The initial system disk capacity is capped at 64 GiB, and actual usage grows with installation and use. The first installation also needs to store install materials and app caches: reserve at least 64 GiB when the system materials are already cached, and add the download size shown in the interface when they are not downloaded yet. Installation restarts several times, and after an interruption the original disk and install identity are kept.
-
-The system disk and installer disk use virtio-blk (the macOS 15 boot kernel collection already includes the AppleVirtIO block device driver), while OpenCore, the recovery environment and the configuration disk still use AHCI. To reduce host memory pressure during installation, the guest gets at most 8 GiB of memory and the system disk does not forward the guest's flush requests; after installation it starts normally with the user's resource settings and the flush policy returns to the default. The install image is read once inside the guest for both copying and digest verification.
-
-Installation has no fixed total time: it is considered stalled only after 25 minutes without activity on the system disk or serial port, with a separate 3-hour limit. During installation it shows write progress, Apple installer preparation progress, the number of restarts and the elapsed time; port forwarding refusals before SSH is ready are only kept in `ha.stderr.log`.
-
-The whole installation and runtime keep the instance's own controlled network, with no temporary NAT, host folder disk or other network adapters added. The first host public key is obtained separately over the virtual serial port and then used for SSH verification. The regular guest account is used for everyday work.
-
-Project sharing uses Cage's restricted SFTP service and the macFUSE FSKit backend. FSKit on macOS 15.4 to 26.3 does not support volume-level read-only mounts, so the first check relies on the read-only SFTP service rejecting writes instead. File system extensions, screen recording and accessibility still need confirmation inside the guest as Cage guides you.
-
-The file system step of the Intel first setup first opens the verified official macFUSE installer. After installing it, keep following Cage's prompts to open file system extensions and authorize. macFUSE is not installed in the background with the system add-ons, so the Apple install transaction does not fail on file system permission checks.
+Intel Macs run the environment with the bundled QEMU and Hypervisor.framework hardware virtualization, and Apple Silicon keeps using Virtualization.framework. Both share Cage's account, workbench, project sharing and network check flows.
 
 ## Build a separate test package
 
 You need Xcode, Go (the root module requires 1.26.10 and `tools/tailnet` requires 1.27.3, both as minimum versions), Node.js, Python 3.11+, Meson, Ninja, pkg-config, and gettext, pixman and libffi for source builds. GLib and PCRE2 are built by the build script from pinned source versions. The dependency tools must be in `PATH`; for downloading the Go toolchain online, offline preparation and pre-build checks, see the [macOS source build notes](../../.github/CONTRIBUTING.md#building-macos-from-source).
 
+The QEMU configuration stage (`mkvenv`) needs, besides the `qemu.qmp` that comes with the source archive, four pure-Python build packages: `pip`, `setuptools`, `wheel` and its runtime dependency `packaging`. `scripts/build-intel-macos-runtime.sh` pins the versions and SHA-256 of these four (the same as [dependencies.json](../../packaging/windows/dependencies.json) of the Windows build), caches them in `_output/intel-runtime/python-wheels/` after download and verification, and when calling QEMU's `configure` automatically sets `PIP_NO_INDEX=1` and a `PIP_FIND_LINKS` that points to this cache directory (passed as a `file://` URI, which works with paths that contain spaces), so PyPI is no longer accessed ad hoc during configuration. These packages are used only for the build and do not go into the installer.
+
+If the current network cannot reach `files.pythonhosted.org` directly or you need an offline build, use either of these:
+
+- Get the `.whl` files of the four pinned versions above through an available channel in advance, check their SHA-256 and put them into `_output/intel-runtime/python-wheels/` before running the build (the script reuses and verifies the cache directly and does not download), or point `PIP_FIND_LINKS` at a local wheel directory.
+- In the separate Python environment that `CAGE_BUILD_PYTHON` points to, first run `python -m ensurepip --upgrade`, install the verified `wheel` and `python/wheels/qemu_qmp-0.0.6-py3-none-any.whl` from the QEMU source archive, then set `PIP_NO_INDEX=1` in the build session.
+
 ```sh
 bash scripts/build-app.sh --intel-macos-test
 ```
 
-The output is `_output/Cage Intel.app`; you can set another absolute `.app` path with `CAGE_BUILD_OUTPUT`. The package contains a separate runtime, guest install tools, licenses and the required source materials, but no system disk, account or proxy configuration. The test package uses its own app identifier and the default configuration folder `~/.claude-cage-intel-test`; to update, use a new test package.
+The output is `_output/Cage Intel.app`, and `CAGE_BUILD_OUTPUT` can set another absolute `.app` path. The bundle contains the standalone runtime, licenses and the required source material, and no system disk, account or proxy configuration. The test bundle uses a separate app identifier and the default configuration directory `~/.claude-cage-intel-test`. Update it with a new test bundle.
 
 ## GitHub Actions artifacts
 
-The three-platform checks run the Intel build separately on `macos-15-intel`, with the artifact named `cage-macos-amd64-test` next to `cage-macos-arm64-test`. The Intel job builds a complete `Cage.app` with the standard `scripts/build-app.sh`, including QEMU/HVF, macOS install tools, Linux boot firmware and the matching source materials; the local separate test package is only an extra option for isolating the app identifier and configuration.
+The three-platform checks run the Intel build separately on `macos-15-intel`. The artifact is named `cage-macos-amd64-test`, next to `cage-macos-arm64-test`. The Intel job builds the full `Cage.app` with the standard `scripts/build-app.sh`, including QEMU/HVF, the Linux boot firmware and the matching source material. The local standalone test bundle is only an extra option that isolates the app identifier and configuration.
 
-Before upload it runs the Go, workbench, native maintenance, update and account checks, checks the x86_64 architecture of the main program and runtime, and unpacks the result to verify signatures and executable permissions again. GitHub-hosted runners do not start nested guests; blank-disk system installation and guest desktop acceptance still need records from a real Intel Mac.
+Before upload, the Go, workbench, update and account checks run, the x86_64 architecture of the main program and the runtime is checked, and the signature and executable permissions are verified again after unpacking. GitHub-hosted runners do not start nested virtual machines, so the first environment installation and workbench acceptance still need records from a real Intel Mac.
+
+## Official releases
+
+The release flow (`release.yml`) runs the release job of `macos-intel-build.yml` on `macos-15-intel`: it compiles the QEMU runtime from the pinned source version (without reading the cache), signs and notarizes the app and the DMG with the same Developer ID certificate, and produces `Cage-<version>-macos-amd64.dmg`. Both macOS installers ship the same Mihomo, and the matching source is published once, by the Apple Silicon job only. Before publishing, all four installers (Apple Silicon, Intel, Windows and Linux) have to pass verification. After publishing, the website build downloads both DMGs again and checks the signature, notarization, version and architecture of each.
+
+The in-app update chooses the installer by processor: the Intel version accepts only `macos-amd64.dmg`, and when a version has no Intel installer it does not switch to the Apple Silicon one. The `--intel-macos-test` test bundle uses a separate app identifier and is not part of the update channel.
 
 ## Verification scope
 
-A successful build and system startup do not mean the workbench acceptance is done. When contributing, record the following evidence and the platforms not verified separately:
+A successful build does not mean workbench acceptance is done. When contributing, record the following evidence and the platforms not verified separately:
 
-- First installation on a blank disk, resuming after interruption, obtaining the trusted public key and switching to accelerated display.
-- The regular account, first system authorization and wrapping up the temporary administrator.
+- First environment installation, resuming after an interruption, and cold start.
 - Workbench terminal, browser, editor, saving projects in both directions, running, Git writes and stopping sharing.
 - Internet turned off, proxy failures, network checks and the authorization gate.
-- Stopping, cold start, disk and permission persistence, and running the installer outside the source folder.
+- Stopping, cold start, disk persistence, and running the installer outside the source directory.
 - Apple Silicon build regressions, and Linux and Windows checks of shared code.
 
-This route has not yet passed hardware acceptance on all supported Intel Macs and macOS versions, so do not conclude from it that official Claude sign-in, work sessions or nested virtualization have been tested.
+The models and macOS versions covered by acceptance on real machines are stated in the release notes. Passing CI does not mean every Intel Mac and macOS version was verified on a real machine.

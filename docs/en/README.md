@@ -1,16 +1,20 @@
 # Cage documentation
 
-If you are new to Cage, start with installation and proxy setup; if an existing environment has problems, go straight to troubleshooting and recovery. Public installers and the acceptance scope of each version are on [GitHub Releases](https://github.com/Lee-xeo/Claude-Cage/releases); the product introduction is on the [project homepage](https://claude-cage.com/).
+Cage gives Claude and the programs around it a lightweight local Debian 13 isolated environment, and its open plugin marketplace (**plugin = MCP + extension**) lets Claude call host capabilities and customize workbench pages safely and under control. If you are new to Cage, start with installation and proxy setup. If an existing environment has a problem, go straight to recovery. For public installers and the verification scope of each version, see [GitHub Releases](https://github.com/Lee-xeo/Claude-Cage/releases). For a product introduction, see the [project homepage](https://claude-cage.com/).
 
 ## Usage and feedback
 
-The [online documentation](https://claude-cage.com/docs/) for everyday use offers categories, full-text search and section links. Its source is in [guide/](guide/index.md), covering multiple accounts, the browser, phones, the cloud, settings and troubleshooting; the table below keeps direct links to installation, platform notes and maintenance material.
+The [documentation on the website](https://claude-cage.com/docs/), written for everyday use, has a categorized index, full-text search and section links. Its sources are in [guide/](guide/index.md) and cover the plugin marketplace, multiple accounts, the browser, phone, cloud, settings and troubleshooting. The table below keeps direct entries for installation, plugins, platform notes and maintenance material.
 
 | What you want to do | Start here |
 |---|---|
 | Have your own agent download, install and configure Cage, track tasks and troubleshoot | [Agent guide](guide/agent.md) |
 | Choose a macOS, Windows or Linux installer, set up a proxy and open your first project | [Getting started](getting-started.md) |
-| Choose a guest system of the same type as your host, and learn about native tools, images and data retention | [Choose a guest system](guide/guest-systems.md) |
+| Sign in to a Claude account in the host terminal, share the current project, or call Claude Code through a pipe | [Host CLI commands and examples](guide/workbench.md#use-claude-code-in-the-host-terminal) |
+| Learn the Debian environment's requirements, space usage and data retention | [Debian environment](guide/guest-systems.md) |
+| Install plugins from the marketplace, manage host authorization and permission boundaries | [Plugins and the plugin marketplace](guide/plugins.md) |
+| Develop an MCP tool or a custom page plugin, and learn the manifest and protocol spec | [Plugin development spec](plugins.md) |
+| Browse the open plugin marketplace or contribute a community plugin | [cage-plugins marketplace](https://github.com/Lee-xeo/cage-plugins) |
 | See shortcuts, file saving, and closing and quitting behavior | [Daily use](getting-started.md#daily-use) |
 | Install, use and update on Windows | [Windows support](windows.md) |
 | Install, use and update on Linux | [Linux support](linux.md) |
