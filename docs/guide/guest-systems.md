@@ -1,193 +1,193 @@
 ---
-title: Choose a guest system
-description: Use macOS on a Mac, Windows on Windows, or choose Debian or Ubuntu 22.04, all in the same Cage workbench.
-group: Getting started
+title: 选择客机系统
+description: 在 Mac 上使用 macOS、在 Windows 上使用 Windows，或选择 Debian、Ubuntu 22.04，沿用同一个 Cage 工作台。
+group: 开始使用
 order: 1.5
-keywords: guest client clone host system choice macOS Windows Debian Ubuntu Linux Hyper-V Apple Silicon IPSW ISO ESD native development PowerShell
+keywords: 客机 客户机 克隆 本机 系统选择 macOS Windows Debian Ubuntu Linux Hyper-V Apple Silicon IPSW ISO ESD 原生开发 PowerShell
 ---
-## Develop in a system you know
+## 在熟悉的系统里开发
 
-Developing a Mac app requires the macOS toolchain, and working on a Windows project means you want PowerShell and Windows programs. Cage runs these tools in an isolated virtual machine, while the terminal, browser, editor and official Claude Desktop stay in the same workbench. You can keep using the system you know, share files with projects as needed, and manage the network of the working environment separately.
+开发 Mac 应用时，需要 macOS 的工具链；处理 Windows 项目时，也希望使用 PowerShell 和 Windows 程序。Cage 让这些工具运行在独立的虚拟机中，同时把终端、浏览器、编辑器和官方 Claude Desktop 放在同一个工作台里。你可以继续使用熟悉的系统，按项目需要共享文件，并独立管理工作环境的网络。
 
-The computer that runs Cage is called the host, and the system inside the virtual machine is called the guest. They can be the same kind of system, though the versions can differ. For example, a Mac host can run a compatible macOS guest that Apple provides for this device, without needing to match the host version exactly.
+运行 Cage 的电脑称为主机，虚拟机里的系统称为客机。两者可以属于同一种系统，具体版本可以不同。例如，Mac 主机可以运行 Apple 为这台设备提供的兼容 macOS 客机，无需与主机版本完全一致。
 
-## What this computer can choose
+## 这台电脑可以选择什么
 
-| Your computer | Guest options | Suitable work |
+| 你的电脑 | 可选客机 | 适合的工作 |
 | --- | --- | --- |
-| Apple Silicon Mac, macOS 14+ | macOS, Debian 13 or Ubuntu 22.04, all ARM64 | Native macOS development, Mac Claude Desktop, or Linux tools and services. The macOS guest version must be compatible with the hardware and host. |
-| Intel Mac, macOS 14+, separate experimental build | Debian 13, Ubuntu 22.04 or macOS, all x86_64 | Linux keeps the existing workbench; a macOS guest needs both host and guest on 15.4+ and uses local hardware virtualization and accelerated graphics. For requirements and verification scope, see the [Intel development notes](../intel-macos-development.md). |
-| Windows 11 x64 Pro, Enterprise or Education, with full Hyper-V | Windows 11, Debian 13 or Ubuntu 22.04, all x86_64 | PowerShell, native Windows build and debugging, Windows Claude Desktop, or Linux development. |
-| Other supported Windows 10 22H2 / 11 x64 hosts | Debian 13 or Ubuntu 22.04 x86_64 | Use Claude Code, the browser and development tools in a separate Linux environment. Requires the Windows hypervisor platform. |
-| Debian 12/13, Ubuntu 22.04/24.04 x86_64 hosts | Debian 13, Ubuntu 22.04, or Linux from the same distribution as this computer | Linux development and services. Requires KVM and access for the current user. |
+| Apple Silicon Mac，macOS 14+ | macOS、Debian 13 或 Ubuntu 22.04，均为 ARM64 | macOS 原生开发、Mac 版 Claude Desktop，或 Linux 工具与服务。macOS 客机版本需与硬件和主机兼容。 |
+| Intel Mac，macOS 14+，独立实验构建 | Debian 13、Ubuntu 22.04 或 macOS，均为 x86_64 | Linux 沿用现有工作台；macOS 客机要求主机与客机均为 15.4+，使用本机硬件虚拟化与加速图形。条件与验证范围见 [Intel 开发说明](../intel-macos-development.md)。 |
+| Windows 11 x64 专业版、企业版或教育版，具备完整 Hyper-V | Windows 11、Debian 13 或 Ubuntu 22.04，均为 x86_64 | PowerShell、Windows 原生编译与调试、Windows 版 Claude Desktop，或 Linux 开发。 |
+| 其他受支持的 Windows 10 22H2 / 11 x64 主机 | Debian 13 或 Ubuntu 22.04 x86_64 | 在独立 Linux 环境中使用 Claude Code、浏览器与开发工具。需要 Windows 虚拟机监控程序平台。 |
+| Debian 12/13、Ubuntu 22.04/24.04 x86_64 主机 | Debian 13、Ubuntu 22.04，或与本机同发行版的 Linux | Linux 开发与服务。需要 KVM 和当前用户的访问权限。 |
 
-Choosing the same kind of system as the host lets you keep using that platform's apps, path conventions and toolchains. Debian suits users who want less system installation work and mainly use the command line and Linux services; all three supported desktop platforms can choose it. The macOS route on Intel Macs is currently only available in experimental builds; Windows ARM64 and Linux ARM64 are not supported yet.
+选择与主机同类的系统，可以继续使用对应平台的应用、路径习惯和工具链。Debian 适合希望减少系统安装负担、主要使用命令行与 Linux 服务的用户；三个受支持的桌面平台都可以选择它。Intel Mac 的 macOS 路线目前仅在实验构建中提供；Windows ARM64 和 Linux ARM64 暂不支持。
 
-Note that a Windows 11 guest needs the Hyper-V platform and management tools, and Windows Home (which many people have) does not include them. You then have two options: 1. Keep using Windows Home (if your main work is Python, Git, bash or Node). In "Turn Windows features on or off", check "Windows Hypervisor Platform", restart when prompted, then go back to Cage and choose Debian 13 or Ubuntu 22.04. Note that "Virtual Machine Platform" and "Windows Subsystem for Linux" are features used by WSL 2, and Cage does not need them. 2. Upgrade to Windows Pro. If your work really needs a Windows environment and you need a Windows guest, you can upgrade in place to Windows Pro (it is not hard; search online if you don't know how), or to Education if you have the license. After upgrading, enable the Hyper-V platform and management tools in "Turn Windows features on or off", restart when prompted, then go back to Cage and create a Windows 11 guest.
+有一点需要注意，Windows 11 客机需要 Hyper-V 平台和管理工具，而 Windows 家庭版（大部分同学可能都是家庭版）并没有这个功能，此时你有两个选择：1、继续使用 Windows 家庭版（如果你平时的主要工作是 Python、Git、bash、Node）。在「启用或关闭 Windows 功能」中勾选「Windows 虚拟机监控程序平台」，按提示重启之后，回到 Cage 选择 Debian 13 或 Ubuntu 22.04 即可。注意，「虚拟机平台」和「适用于 Linux 的 Windows 子系统」是 WSL 2 使用的功能，Cage 不需要。2、升级到 Windows 专业版。如果你的工作的确需要 Windows 环境，你需要 Windows 客机，那么你可以原地升级到 Windows 专业版（这并不难，不知道怎么升级的，多上网搜搜），或在有相应许可时升级到教育版。升级后，在「启用或关闭 Windows 功能」中启用 Hyper-V 平台和管理工具，按提示重启后，回到 Cage 创建 Windows 11 客机即可。
 
-The guest system determines where the program in your project actually runs. Some app features that need an extra virtual machine also depend on conditions such as nested virtualization. Claude Desktop's Cowork is not supported yet.
+客机系统决定项目中的程序实际在哪里运行。需要额外虚拟机的应用功能还受嵌套虚拟化等条件限制，Claude Desktop 的 Cowork 暂不支持。
 
-## Verification scope of the current development build
+## 当前开发构建的验证范围
 
-Choosing a system and platform wiring do not mean that all operations have been verified on real machines. For what the public installer includes, refer to the matching release notes. The table below is for checking the current development build.
+系统选择和平台接线不代表所有操作已完成实机验收。公开安装包包含的能力，以对应发行说明为准；下面用于核对当前开发构建。
 
-| Route | Verified | Still to verify |
+| 路线 | 已验证 | 尚待验证 |
 | --- | --- | --- |
-| Mac local version match | Real first creation, system recovery, permission confirmation, bidirectional project read and write, editor, and cold-start persistence | Official Claude online sign-in and the full workflow. This round of creation checks kept the guest's internet access off. |
-| Windows local version match | Official material download and verification, automatic machine creation, first launch, cold start and test file retention | Final workbench registration after the fix, and complete first use |
-| Linux same-distribution match | Image identity, install source and template; native window, reinstall and uninstall data retention in an Ubuntu 22.04 container; and real browser startup | Full KVM first install, project sharing, physical desktop input and official Claude sign-in |
-| Standalone Ubuntu 22.04 | Real installation on Mac ARM64, cold start, project sharing, terminal, browser, editor, Chinese input, audio, clipboard, Desktop installation and welcome page, network pause and proxy interruption, original disk persistence | First install on real Windows WHPX / Linux KVM machines, official Claude sign-in and business sessions |
+| Mac 本机版本匹配 | 真实首次创建、系统恢复、权限确认、项目双向读写、编辑器及冷启动持久性 | 官方 Claude 在线登录与完整工作流程；本轮创建验证保持客机外网关闭 |
+| Windows 本机版本匹配 | 官方材料下载与校验、自动建机、首次启动、冷启动和测试文件保留 | 修复后的最终工作台登记与完整首次使用 |
+| Linux 同发行版匹配 | 镜像身份、安装来源和模板；Ubuntu 22.04 容器中的原生窗口、重装与卸载数据保留，以及真实浏览器启动 | 完整 KVM 首装、项目共享、物理桌面输入和官方 Claude 登录 |
+| 独立 Ubuntu 22.04 | Mac ARM64 真实安装、冷启动、项目共享、终端、浏览器、编辑器、中文输入、音频、剪贴板、Desktop 安装及欢迎页、网络暂停与代理中断、原磁盘持久化 | Windows WHPX / Linux KVM 实机首装，官方 Claude 登录和业务会话 |
 
-Multiple accounts, phone and native Desktop file operations still need their own app-level checks. See [Multiple accounts and usage limits](accounts.md), [Phone connection](mobile.md) and [Claude Desktop](desktop.md) respectively.
+多账号、手机和原生 Desktop 文件操作还需各自的应用级检查，分别见[多账号与额度](accounts.md)、[手机连接](mobile.md)和[Claude Desktop](desktop.md)。
 
-## First creation of the environment
+## 首次创建环境
 
-1. Install Cage for your host following [Installation and first launch](installation.md), then create or unlock your Cage account.
-2. On the separate initialization screen, choose the guest system and storage location under "System and storage".
-3. Set up your own proxy. When you choose "Match this computer's system version automatically", Cage detects the host version and reuses an existing image or downloads the matching official image. When you choose macOS manually, you can use an existing official IPSW or download an Apple-compatible recovery image. Windows uses the official Microsoft ISO, and for Debian, Cage downloads a base image for the matching architecture.
-4. Cage prepares the guest account and development components automatically. macOS sign-in is configured automatically, and you confirm the permission prompts that the system requires. For first-time system authorization on Windows, see below.
-5. After installation, required authorization and the network checks are complete, click "Enter the workbench". Then open a project, start a new terminal, and complete Claude authorization inside Cage. From then on, startup reuses the original system, tools, files and sign-in data. If initialization is interrupted, reopening it still returns to the original flow.
+1. 按[安装与首次启动](installation.md)安装适合主机的 Cage，创建或解锁 Cage 账户。
+2. 在独立初始化界面的“系统与存储”中选择客机系统和存储位置。
+3. 配置自己的代理。选择“自动匹配本机系统版本”时，Cage 检测主机版本，复用已有镜像或下载匹配的官方镜像。手动选择 macOS 时可使用已有官方 IPSW 或下载 Apple 兼容恢复镜像，Windows 使用 Microsoft 官方 ISO，Debian 由 Cage 下载匹配架构的基础镜像。
+4. Cage 自动准备客机账户和开发组件。macOS 自动配置登录；系统要求的权限提示由你确认。Windows 的首次系统授权见下文。
+5. 安装、必要授权和网络检查完成后，点击“进入工作台”，再打开项目、新建终端，并在 Cage 内完成 Claude 授权。以后启动复用原系统、工具、文件和登录资料。初始化中断后重新打开仍回到原流程。
 
-The same host platform uses one Cage installer, so you do not need a separate Cage installation for each guest. The system media for macOS and Windows come from the vendors and are used under their own licenses. Cage does not include operating system licenses, and it does not automatically import the host's system account, Claude sign-in, browser data or SSH keys.
+同一主机平台使用一个 Cage 安装包，无需为不同客机另装一套 Cage。macOS 与 Windows 的系统介质从厂商获取，按各自许可使用；Cage 不附赠操作系统授权，也不会自动导入主机的系统账户、Claude 登录、浏览器资料或 SSH 密钥。
 
-The install card shows the current stage. During image download, you can see the downloaded size, total, percentage and sampled speed in real time, and image verification shows its progress separately. During system recovery and tool installation, the card shows the step in progress. Steps without a measurable total do not show a percentage. After an interruption, click "Continue installation" to reuse the original install record and saved downloads.
+安装卡片会显示当前阶段。下载镜像时可查看已下载大小、总量、百分比和实时采样速度；校验镜像单独显示进度。系统恢复和安装工具期间，卡片显示正在处理的步骤；这些步骤没有可测总量时不显示百分比。中断后可点击“继续安装”，复用原安装记录和已保存的下载。
 
-### Install Ubuntu 22.04 directly
+### 直接安装 Ubuntu 22.04
 
-On first creation, select **Ubuntu 22.04** from "Guest system". This option is independent of the host distribution: a Mac downloads the ARM64 image, and Windows and Linux x86_64 hosts download the amd64 image. You do not need to provide an ISO or enter an image digest. Cage uses a fixed-version official Canonical cloud image and verifies its SHA-256.
+首次创建时，从“客户机系统”选择 **Ubuntu 22.04**。此选项独立于主机发行版：Mac 下载 ARM64 镜像，Windows 和 Linux x86_64 主机下载 amd64 镜像。无需提供 ISO 或输入镜像摘要，Cage 使用固定版本的 Canonical 官方云镜像并校验 SHA-256。
 
-The image is about 669–697 MiB; reserve at least 17 GiB before creating. The virtual disk grows with actual writes, and later projects and tools need extra space. After installation, the workbench offers a terminal, the Chromium browser and an editor, and you can install Claude Desktop when needed.
+镜像约 669–697 MiB，创建前至少预留 17 GiB；虚拟磁盘按实际写入增长，后续项目和工具仍需额外空间。安装后，工作台提供终端、Chromium 浏览器和编辑器，也可以按需安装 Claude Desktop。
 
-If installation is interrupted, continue with the original image, install identity and disk. After completion, normal startup is still Ubuntu. If the source material is missing or inconsistent, Cage asks you to restore the original material and does not switch to Debian automatically. Existing environments cannot be overwritten or converted to another system directly through this option. For the real-machine scope of the current development build, see the verification table above on this page. Older installers are still governed by their release notes.
+安装中断后继续使用原镜像、安装身份和磁盘。完成后普通启动仍为 Ubuntu；来源资料缺失或不一致时提示恢复原资料，不自动改用 Debian。已有环境不能通过这个选项直接覆盖或转换系统。当前开发构建的实机范围见本页上方的验证范围表，旧安装包仍以其发行说明为准。
 
-<a id="clone-this-computers-system"></a>
+<a id="克隆本机系统"></a>
 
-### Match this computer's OS version automatically
+### 自动匹配本机系统版本
 
-On first creation, you can choose "Match this computer's system version automatically". Cage detects the host's system version, prefers reusing a matching image from the cache or download folder, downloads it from the system vendor if it is missing, and then installs it into an independent, long-lived guest. The host's apps, personal files and sign-in state are not copied into the guest. Automatic detection covers matching IPSW files, official ESD files of the same name, and Linux images. An existing Windows ISO can be selected under the "Windows 11" option.
+首次创建时可选择“自动匹配本机系统版本”。Cage 检测本机系统版本，优先复用缓存或下载目录中的匹配镜像，缺少时自动从系统厂商下载，再安装到独立、可长期保存的客机中。主机的应用、个人文件和登录状态不会复制到客机。自动识别覆盖匹配 IPSW、同名官方 ESD 和 Linux 镜像，已有 Windows ISO 可在“Windows 11”选项中选择。
 
-After you choose, the page shows the target system, the host and guest build numbers, the expected system download size and the space requirement. macOS matches the same version and build number. Windows matches the release version, edition and language. The patch number of official media can differ from the host, and both build numbers are shown. Windows uses compressed system files, Linux uses the minimal cloud image of the matching distribution, and the virtual disk grows with what is actually written.
+选择后会显示目标系统、本机与客机构建号、预计系统下载量和可用空间要求。macOS 匹配相同版本和构建号。Windows 匹配发行版本、版本类型和语言，官方介质的补丁号可以与本机不同，两个构建号会同时显示。Windows 使用压缩系统文件，Linux 使用对应发行版的最小云镜像，虚拟磁盘按实际写入增长。
 
 <figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/host-system-clone.png" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/host-system-clone.png" alt="Preview of the matching version, existing materials and space for the host system" width="1280" height="720" loading="lazy" decoding="async" /></a>
-  <figcaption>Preview of the host version, installation materials and space. Screenshot version: 0.1.6-alpha-preview (development build) · macOS native app · 2026-11-09 · standalone first-install verification. The build shown uses the name "Clone host system", while the current entry is "Match this computer's system version automatically". <a href="../../www/public/docs/screenshots/host-system-clone.png" target="_blank" rel="noopener">View original (1280 × 720) ↗</a></figcaption>
+  <a href="../../www/public/docs/screenshots/host-system-clone.png" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/host-system-clone.png" alt="本机系统匹配的版本、已有材料与空间预览" width="1280" height="720" loading="lazy" decoding="async" /></a>
+  <figcaption>本机版本、安装材料与空间预览。截图版本：0.1.6-alpha-preview（开发构建） · macOS 原生应用 · 2026-11-09 · 独立首装验收；所示构建使用“克隆本机系统”名称，当前入口为“自动匹配本机系统版本”。<a href="../../www/public/docs/screenshots/host-system-clone.png" target="_blank" rel="noopener">查看原图（1280 × 720） ↗</a></figcaption>
 </figure>
 
-Using this option on macOS requires Apple Silicon and macOS 26.4 or later, because the workbench's file system extension depends on the read-only mount capability provided in that version. Windows requires Windows 11 x64 and full Hyper-V. Linux supports Debian 12/13 and Ubuntu 22.04/24.04 x86_64.
+在 macOS 上使用此选项需要 Apple Silicon 和 macOS 26.4 或更新版本，当前工作台的文件系统扩展依赖该版本提供的只读挂载能力。Windows 需要 Windows 11 x64 和完整 Hyper-V。Linux 支持 Debian 12/13、Ubuntu 22.04/24.04 x86_64。
 
-When an Ubuntu 22.04 host chooses "Match this computer's system version automatically", a brand-new Ubuntu 22.04 guest is created from an officially verified cloud image; the host's accounts, files and sign-ins are not copied. Ubuntu guests install Chromium from Canonical's stable channel. When an existing environment is upgraded, the browser keeps using its existing profile folder, keeping bookmarks and site sign-in sessions that are still valid. If the stable version is older than the browser version that last used this folder, Cage pauses the switch, and you can retry after the stable channel updates.
+Ubuntu 22.04 主机选择“自动匹配本机系统版本”时，从官方校验过的云镜像创建全新的 Ubuntu 22.04 客机；不会复制主机的账户、文件或登录状态。Ubuntu 客机从 Canonical 的稳定渠道安装 Chromium。已有环境升级时，浏览器继续使用原有资料目录，保留收藏和仍然有效的网站登录会话。若稳定版低于上次使用该目录的浏览器版本，Cage 会暂停切换，等稳定渠道更新后即可重试。
 
-Windows automatically creates the disk, installs the system and sets up the guest account after you confirm the system elevation prompt. After macOS recovery completes, it continues into Cage's first-time permission guide. Workbench components are fetched on demand. A full offline install requires the system materials and development components to be prepared on this computer in advance.
+Windows 在确认系统提权后自动创建磁盘、安装系统和建立客机账户。macOS 恢复完成后继续进入 Cage 的首次权限引导。工作台组件按需获取，完整离线安装需要系统材料和开发组件均已在本机准备好。
 
-If a download is interrupted, click "Continue installation", and the program reuses the original install identity and the part already downloaded. If no matching version is found, it explains which materials are missing, and you can choose an existing official image. The creation process and the cache of recovery materials are located in the selected environment storage location.
+下载中断时点击“继续安装”，程序复用原安装身份和已下载部分。找不到匹配版本时会说明缺少的材料，可选择已有官方镜像。创建过程及恢复材料缓存位于所选环境存储位置。
 
-### First system authorization on Mac
+### Mac 的首次系统授权
 
-Register a Cage username and password first, then choose the macOS guest. Cage uses the same credentials to create a regular guest account, and stores the install credentials encrypted. The username must start with a lowercase English letter and use 1–31 lowercase letters, digits or underscores. It cannot use a reserved system name. The password uses 8–256 characters that can be typed on an English keyboard. If installation is interrupted, click "Continue installation" to reuse the original install identity and credentials, while the original disk and files are kept.
+先注册 Cage 用户名和密码，再选择 macOS 客机。Cage 用同一套账密创建客机普通账户，并加密保管安装凭据。用户名需以小写英文字母开头，使用 1–31 个小写字母、数字或下划线，不能使用系统保留名称；密码使用 8–256 个英文键盘可输入的字符。安装中断后点击「继续安装」复用原安装身份和凭据，原磁盘和文件保留。
 
-The macFUSE component of a macOS 27 guest needs one administrator authorization from you inside the guest, which a background installation cannot do for you; the component installation stopping and moving to the recovery flow below is an expected step, not a damaged environment. If the macOS component installation stops and a recovery entry appears, first start the recovery guest and open the recovery screen, then sign in to the guest's regular account with your Cage account. Click "Open Apple Installer" and follow the installer; when administrator authentication is needed, use `cagesetup` and your Cage account password, and choose Allow when the system asks about configuration file access. Keep the recovery screen open during installation; closing it cancels the current installation, while the existing disk and installation progress are kept and you can enter the recovery flow again.
+macOS 27 客机的 macFUSE 组件需要你在客机中完成一次管理员授权，后台安装无法代为完成；组件安装中断并转入下面的恢复流程属预期步骤，不是环境损坏。若 macOS 组件安装中断并出现恢复入口，先启动恢复客机并打开恢复画面，使用 Cage 账户登录客机普通账户。点击「打开 Apple Installer」后，按安装器提示继续；需要管理员认证时使用 `cagesetup` 和 Cage 账户密码，并在系统询问配置文件访问权限时选择允许。安装期间保持恢复画面打开；关闭画面会取消当前安装，已有磁盘和安装进度会保留，可重新进入恢复流程。
 
-If it still fails, open "Operation details" on the initialization page to see the install record, and export a diagnostics bundle through "Logs and diagnostics"; check the redacted content before sharing, and include the failed stage, the time and the steps. Do not delete the original guest disk or recreate the environment to troubleshoot.
+仍然失败时，在初始化页面打开「操作详情」查看安装记录，并通过「日志与诊断」导出诊断包；分享前检查脱敏内容，附上失败阶段、发生时间和操作步骤。不要删除原客机磁盘或重新创建环境来排查。
 
-When you change the shared password under "Settings → Account", the guest account, login keychain, first-authorization password and auto sign-in record are synced together. If the guest is shut down or the sync is interrupted, Cage keeps the pending sync record and continues at the next launch. Until it completes, the guest may still need the original password, so you cannot change the password again yet. An existing guest keeps its username and home directory, and when a shared credential is set, Cage uses that username. The username is fixed once it is used for the guest.
+在「设置 → 账户」修改共用密码时，会同步客机账户、登录钥匙串、首次授权密码和自动登录记录。客机关闭或同步中断时，Cage 保留待同步记录，下次启动继续处理；完成前客机可能仍需原密码，暂时不能再次改密。已有客机保留用户名与用户目录，设置共用账密时 Cage 使用该用户名。用户名用于客机后会固定。
 
-After installation, Cage starts and signs in to the virtual Mac automatically, skips the optional first-time setup page, and shows the system permissions that need confirmation:
+安装完成后，Cage 自动启动和登录虚拟 Mac，跳过可选的首次设置页面，并显示需要确认的系统权限：
 
-1. In the guest's "Screen & System Audio Recording" and "Accessibility" settings, allow Cage Guest Window. If the system asks you to "Quit and Reopen", follow the prompt. The guide shows "Verified", "Waiting for confirmation" and "Confirm later" item by item, and the current step provides a button to open the settings page. If the page is closed, you can reopen it. If reading permissions is interrupted, the last result is kept and a recheck entry is shown.
-2. Cage opens the "File System Extensions" panel automatically; turn on both `macFUSE` and `macFUSE (local)`. If the page was closed, click Cage's "Open File System Extensions" button to open it again. Cage automatically checks that a read-only test volume can be mounted and unmounted; turning on only one of them does not pass verification.
-3. The first installation turns on the Screen Sharing service while the guest is offline. The guide opens the guest's "System Settings → General → Sharing"; turn on "Screen Sharing", allow the current regular guest user, then click "Turned on, check again". Cage checks the service, port 5900 and the Screen Sharing protocol (RFB) handshake. If macOS 26 says "Screen Sharing is not allowed on localhost", turn the switch on once by hand on this settings page. After the four checks pass, Cage continues with the workspace authorization and network checks.
+1. 在客机的「窗口录制」「辅助功能」设置里允许 Cage Guest Window；若系统要求「退出并重新打开」，按提示完成。引导逐项显示「已验证」「等待确认」和「稍后确认」，当前步骤提供打开设置页的按钮。若页面被关闭，可重新打开；权限读取中断时保留上次结果，并显示重新检查入口。
+2. Cage 自动打开「文件系统扩展」面板，打开 `macFUSE` 和 `macFUSE (local)` 两个开关即可。若页面被关闭，点击 Cage 的「打开文件系统扩展」按钮直接重新打开。Cage 自动检查只读测试卷能否挂载和卸载；只打开其中一项不能完成验证。
+3. 首次安装会在客机断网时启用屏幕共享服务。引导会打开客机的「系统设置 → 通用 → 共享」，请打开「屏幕共享」，允许当前普通客机用户访问，再点击「已开启，重新检查」。Cage 会检查服务、5900 端口和屏幕共享协议（RFB）握手。若 macOS 26 提示「屏幕共享在 localhost 上不被允许」，请在这个设置页手动打开一次开关。四项检查通过后，Cage 会继续工作区授权和联网检查。
 
-If the "Install and check" page says an added project needs authorization, click "Open workspace authorization", check the folder, then click `Use Project` in the guest dialog so the terminal and editor use this folder. You can cancel, or request it again after the request expires.
+如果「安装与检查」页提示已添加的项目需要授权，点击「打开工作区授权」，核对文件夹后，在客机对话框中点击 `Use Project`，让终端和编辑器使用这个目录。可以取消，也可以在请求过期后重新申请。
 
-If the system does not expand the panel automatically, go to "General → Login Items & Extensions → By Category → File System Extensions" manually. If the switches do not respond after you open "macFUSE Extensions", click Done to return and use the entry above instead. The "By Application" entry in macOS has a problem where the switches cannot be turned on. See the [macFUSE maintainer note](https://github.com/macfuse/macfuse/issues/1194).
+如果系统没有自动展开面板，可手动进入「General（通用）→ Login Items & Extensions（登录项与扩展）→ By Category（按类别）→ File System Extensions（文件系统扩展）」。如果进入「macFUSE Extensions」后开关点击无反应，点击 Done 返回，改用上述入口。macOS 的 By Application（按应用）入口存在开关无法启用的问题，见 [macFUSE 维护者说明](https://github.com/macfuse/macfuse/issues/1194)。
 
-All these permissions are confirmed inside the virtual Mac, and the guest is offline during first-time setup. When Apple asks for administrator identity, enter `cagesetup` as the username and use the same password as the Cage account. You can also click the password field and use "Fill in authorization password". Once Accessibility is allowed, this button stays available for later system authorization pop-ups. After the password is filled in, you click the button in the pop-up to confirm authorization. The prompts and action buttons on the settings screen stay outside the guest screen, so you can return to the guide at any time. When startup, password sync, reading permissions or finishing fails, the guide shows the specific reason and the matching retry entry.
+这些权限都在虚拟 Mac 内确认，首次设置期间客机断网。Apple 询问管理员身份时，用户名填 `cagesetup`，密码与 Cage 账户相同；也可点选密码框后使用「填写授权密码」。已经允许辅助功能后，后续系统授权弹窗仍可使用该按钮；密码填入后，由你点击弹窗中的按钮确认授权。设置画面的提示和操作按钮保留在客机画面之外，可以随时返回指引。启动、密码同步、读取权限或收尾失败时，引导显示具体原因与对应的重试入口。
 
-When finishing the system settings, Cage revokes the temporary administrator and closes the first-time setup entry for this guest. The initialization page then offers "Connect to the workspace and continue checks". If folder authorization is needed, click "Open workspace authorization", verify the directory in the authorization window that Cage shows, click Use Project, and after verification passes, continue the network check. Operation details show the reasons for failure and the evidence for each check. Only when all critical checks pass can you click "Enter the workbench".
+系统设置收尾时，Cage 会撤销临时管理员并关闭这台客机的首次设置入口。初始化页面随后提供「连接工作区并继续检查」；需要文件夹授权时，点击「打开工作区授权」，在 Cage 显示的授权窗口中核对目录并点击 Use Project（使用项目），验证通过后继续联网检查。操作详情显示失败原因及各项检查证据；只有全部关键检查通过，才能点击「进入工作台」。
 
-Later launches sign in automatically. When you lock the screen or log out manually, sign in from "Sign in to the guest account", and click "Show guest password" if needed. If FileVault or other system settings block automatic sign-in, keep the manual entry. Accounts, permissions and files are kept on the guest disk. Automatic sign-in on the guest means the account is ready as soon as the system starts. The host account and Cage's unlock protect the access entry.
+以后启动自动登录；主动锁屏或注销时，从「登录客机账户」登录，必要时点击「查看客机密码」。FileVault 或其他系统设置阻止自动登录时，保留手动入口。账户、权限和文件随客机磁盘保留。客机系统自动登录使开机后账户直接可用，主机账户和 Cage 的解锁负责保护访问入口。
 
 <figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/macos-first-permissions.png" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/macos-first-permissions.png" alt="Mac guest first-permission guide and file system extension settings, with authorization passed" width="1280" height="720" loading="lazy" decoding="async" /></a>
-  <figcaption>Mac guest first-permission guide and file system extension settings, showing authorization passed. Screenshot version: 0.1.6-alpha-preview (development build) · macOS native app · macOS 26.5 guest · 2026-11-09 · standalone first-install verification, not signed in to Claude. <a href="../../www/public/docs/screenshots/macos-first-permissions.png" target="_blank" rel="noopener">View original (1280 × 720) ↗</a></figcaption>
+  <a href="../../www/public/docs/screenshots/macos-first-permissions.png" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/macos-first-permissions.png" alt="Mac 客机首次权限引导与文件系统扩展设置，授权已通过" width="1280" height="720" loading="lazy" decoding="async" /></a>
+  <figcaption>Mac 客机首次权限引导与文件系统扩展设置，画面显示授权已通过。截图版本：0.1.6-alpha-preview（开发构建） · macOS 原生应用 · macOS 26.5 客机 · 2026-11-09 · 独立首装验收，未登录 Claude。<a href="../../www/public/docs/screenshots/macos-first-permissions.png" target="_blank" rel="noopener">查看原图（1280 × 720） ↗</a></figcaption>
 </figure>
 
-### First system authorization on Windows
+### Windows 的首次系统授权
 
-When installing a Windows guest, the system asks whether to allow Cage to complete the virtual machine setup and install the management helper. After you confirm this system elevation prompt, daily use of Cage continues with regular permissions. The helper only manages the Cage guest registered to the current user, and does not add you to the host group that has full virtual machine management rights. Cancelling the authorization keeps existing install progress and the disk, so you can continue later.
+安装 Windows 客机时，系统会询问是否允许 Cage 完成虚拟机设置和安装管理助手。确认这一系统提权提示后，日常打开 Cage 继续使用普通权限；助手只管理登记给当前用户的 Cage 客机，不把你加入具有全部虚拟机管理权的宿主组。取消授权会保留已有安装进度和磁盘，可以之后继续。
 
-The Windows guest's system account and app sign-ins are stored separately. If the management helper is not connected or the original guest configuration has changed, Cage asks you to verify the original environment. Restoring the helper or updating Cage should not rebuild the account, replace the original system disk or initialize the personal directory.
+Windows 客机的系统账户和应用登录独立保存。管理助手未连接或原客机配置变化时，Cage 会提示核对原环境；恢复助手或更新 Cage 不应重建账户、替换原系统盘或初始化个人目录。
 
-### Use a local Windows ISO
+### 使用 Windows 本机 ISO
 
-After you select the official Microsoft Windows 11 x64 ISO, set the guest's initial local administrator in the installation window that opens after system authorization. The default name is `CageAdmin`, and you can change it. Save this account's password, because you need it later to sign in to the guest and to continue installation.
+选择 Microsoft 官方 Windows 11 x64 ISO 后，在系统授权打开的安装窗口中设置客机初始本地管理员。默认名称为 `CageAdmin`，可以修改。请保存这个账户的密码，后续登录客机和继续安装时都需要使用。
 
-Cage writes the account information to an install answer disk with private permissions, and Windows first setup uses it to create a local administrator and skip the online account setup. The guest keeps zero regular Hyper-V network adapters and uses the Cage network channel after component provisioning. The answer disk is cleaned up after the guest is confirmed to have finished first setup and the administrator account can connect. Windows Setup only accepts an `Autounattend.xml` with windowsPE settings, so the answer file has one network setting left at its default; language, edition, license and disk are still chosen by you in the installer. On Windows 11 25H2 (build 26200), Windows Setup may no longer show the final "Ready to install" confirmation page once the answer file takes effect.
+Cage 将账户信息写入具有私有权限的安装应答盘，Windows 首次设置据此创建本地管理员并跳过联网账户引导。客机保持零常规 Hyper-V 网卡，完成组件置备后使用 Cage 网络通道。应答盘在确认客机已完成首次设置、可以通过管理员账户连接后清理。Windows 安装程序只接受含有 windowsPE 设置的 `Autounattend.xml`，因此应答文件带有一项保持默认值的网络设置；语言、版本、许可和磁盘仍由你在安装界面选择。Windows 11 25H2（内部版本 26200）上，应答文件生效后 Windows 安装程序可能不再显示最后的“准备安装”确认页。
 
-1. In the "Virtual Machine Connection" (VMConnect) window, select the Windows version and target disk, accept the license, and complete the region setup. The PowerShell creation window closes automatically in this round.
-2. Sign in to the guest desktop with the local administrator set before installation, then return to Cage and click "At the desktop, continue installation".
-3. Confirm the system authorization, then enter the guest administrator account again in the PowerShell installation window. Keep that window open and wait for the components to finish downloading, installing and configuring. Cage creates a dedicated regular account for the workbench and restarts the guest to complete the first sign-in.
-4. Return to Cage to complete the network check, then enter the workbench.
+1. 在“虚拟机连接”（VMConnect）窗口选择 Windows 版本、目标磁盘，确认许可并完成区域设置。本轮 PowerShell 创建窗口会自动关闭。
+2. 使用安装前设置的本地管理员登录客机桌面，回到 Cage 点击“已进入桌面，继续安装”。
+3. 确认系统授权，在 PowerShell 安装窗口再次输入客机管理员账户。保持该窗口开启，等待组件下载、安装和配置结束。Cage 会创建用于工作台的专用普通账户，并重启客机完成首次登录。
+4. 回到 Cage 完成网络检查，再进入工作台。
 
-Existing guests keep their original account and system disk. If the installation was created by an older version, continue with the guest administrator created back then. If it is still stuck on the forced online page of Windows first setup, press `Shift+F10` in VMConnect and first check whether `%WINDIR%\System32\OOBE\BypassNRO.cmd` exists. Run it only if the script exists, then restart, choose to continue offline and create a local account. Windows builds offer different entries; if the script is missing, set the registry value `reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO /t REG_DWORD /d 1 /f` in the same command prompt, then run `shutdown /r /t 0`; after the restart the online page shows an "I don't have internet" entry (verified on build 26200), and you can create a local account. If you still cannot continue, keep the virtual disk and note the Windows build number.
+已有客机继续使用原账户和系统盘。若安装由旧版本创建，使用当时创建的客机管理员继续。若仍停在 Windows 首次设置的强制联网页面，可以在 VMConnect 中按 `Shift+F10`，先检查 `%WINDIR%\System32\OOBE\BypassNRO.cmd` 是否存在。仅在该脚本存在时运行它，重启后选择离线继续并创建本地账户。各 Windows 构建提供的入口不同，缺少该脚本时，可在同一命令提示符中设置注册表值 `reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO /t REG_DWORD /d 1 /f`，再运行 `shutdown /r /t 0`；重启后联网页会出现“我没有网络”入口（已在内部版本 26200 上验证），随后创建本地账户。仍无法继续时应保留虚拟磁盘并记录 Windows 构建号。
 
-The install card distinguishes waiting for Windows first-time setup, component download and component configuration. When the original user registration helper fails, the operation details keep `enrollment_pipe_listen_failed` or `enrollment_pipe_accept_failed` and the Win32 error code, to help locate the problem when continuing the installation.
+安装卡片区分等待 Windows 首次设置、组件下载和组件配置。原用户注册助手失败时，操作详情会保留 `enrollment_pipe_listen_failed` 或 `enrollment_pipe_accept_failed` 及 Win32 错误码，便于定位继续安装的问题。
 
-## Download size and disk space
+## 下载量与磁盘空间
 
-The download size of a system image and the capacity of the virtual disk are two different things. The Debian base image is about 320–325 MiB, and the initial virtual disk is capped at 24 GiB. macOS and Windows installation media and system footprints are larger, so check the selected version for specifics. Before creating, reserve enough space for the image, system disk, development tools, project outputs and update backups.
+系统镜像的下载大小和虚拟磁盘容量是两件事。Debian 基础镜像约 320–325 MiB，初始虚拟磁盘容量上限为 24 GiB；macOS 和 Windows 的安装介质与系统占用更大，具体以所选版本为准。创建前请为镜像、系统盘、开发工具、项目产物和更新备份留足空间。
 
-The environment can be placed on a separate data disk. The app's install directory, the Cage configuration directory and environment storage are managed separately, and shared projects remain in the original folders you choose. For steps on choosing and changing disks, see [Environment storage](maintenance.md#move-the-environment-to-another-disk).
+环境可以放在独立数据盘。应用安装目录、Cage 配置目录和环境存储分别管理；共享项目仍在你选择的原目录。选盘和换盘步骤见[环境存储](maintenance.md#迁移环境到另一块磁盘)。
 
-## Open guest Screen Sharing
+## 打开客机屏幕共享
 
-On a Mac host, click "Open guest Screen Sharing" in "Settings → Environment and recovery" to control the virtual Mac with macOS's built-in "Screen Sharing". Sign in with the regular guest account and its password. To avoid bringing host clipboard content into the guest, keep the client's "Shared clipboard" off.
+在 Mac 主机的「设置 → 环境与恢复」中点击「打开客机屏幕共享」，即可用 macOS 自带的「屏幕共享」操作虚拟 Mac。登录时使用普通客机账户及其密码。为避免把主机剪贴板内容带入客机，请保持客户端的「共享剪贴板」关闭。
 
-Everyday connections work whether the guest's internet is on or off. Cage only listens on a temporary port on the host's `127.0.0.1` and forwards it over the existing SSH connection to the guest's `127.0.0.1:5900`. The forwarding closes when the guest stops or Cage's background service quits. The guest's internet access is still controlled by the workbench.
+日常连接可以在客机外网开启或关闭时使用。Cage 只在主机的 `127.0.0.1` 上监听临时端口，通过已有的 SSH 连接转发到客机的 `127.0.0.1:5900`。转发随客机停止或 Cage 后台退出而关闭。客机的外网权限仍由工作台控制。
 
-If the connection fails, first click "Check Screen Sharing status" to see the results for the service, port and RFB handshake. If the service is not running, pause the internet in the workbench, then click "Turn on Screen Sharing again". If it says "not allowed", click "Open Screen Sharing settings" while the internet is paused, and confirm that the switch is on and the current regular guest user is allowed. Updating environment components only updates the enabling script and keeps the service's current state.
+连接失败时，先点「检查屏幕共享状态」查看服务、端口和 RFB 握手的结果。若服务未启动，请在工作台暂停外网，再点「重新启用屏幕共享服务」。若提示「不被允许」，请在外网暂停时点「打开屏幕共享设置」，确认已打开开关并允许当前普通客机用户访问。更新环境组件时只更新启用脚本，保留服务当前的启用状态。
 
-## Open projects and use native tools
+## 打开项目与使用原生工具
 
-After you select a project, use the terminal and tools that match the guest in the workbench. macOS programs are compiled and run inside the virtual Mac, Windows programs are compiled and run inside the Windows guest, and Debian and Ubuntu use Linux toolchains. The Windows guest provides PowerShell 7 and keeps the built-in Windows PowerShell 5.1 for older scripts.
+选择项目后，在工作台里使用客机对应的终端和工具：macOS 程序在虚拟 Mac 内编译运行，Windows 程序在 Windows 客机内编译运行，Debian 与 Ubuntu 使用 Linux 工具链。Windows 客机提供 PowerShell 7，并保留系统自带的 Windows PowerShell 5.1 供旧脚本使用。
 
-The browser, editor and Claude Desktop are still opened from the Cage workbench. Claude Desktop uses the official app for the guest, and its install and sign-in data are stored inside the guest. After the first system sign-in and the necessary authorization are complete, daily use does not require switching to another full desktop.
+浏览器、编辑器和 Claude Desktop 继续从 Cage 工作台进入。Claude Desktop 使用客机对应的官方应用，安装和登录资料保存在客机内；系统首次登录和必要授权完成后，日常操作无需切换到另一个完整桌面。
 
-Changes and deletions in shared folders act directly on the original files on the host; use version control or backups for important projects. Project sharing is limited to explicitly authorized folders, downloads use a separate staging folder, and Git metadata in projects is readable and writable; switching projects keeps using the same environment and does not create another virtual machine. See [Projects, terminals and files](workbench.md) for how to do it.
+共享目录中的修改和删除直接作用于主机原文件，重要项目应使用版本控制或备份。项目共享只限明确授权的目录，下载使用独立的暂存目录，项目内的 Git 元数据可读写；切换项目继续使用同一环境，不会创建另一台虚拟机。操作方法见[项目、终端与文件](workbench.md)。
 
-macOS projects use system folder authorization. Without added projects, the network check can finish directly, without requiring a default folder to be authorized. When the main screen says a project is not connected yet, click "Connect project" under it, confirm in the guest authorization window that Cage shows, then click "Verify authorization". After connecting, regular terminals, Claude Code and the editor use the same shared folder.
+macOS 项目使用系统文件夹授权。未添加项目时可直接完成联网检查，不要求授权一个默认文件夹。主界面提示项目尚未连接时，点击该项目下的“连接项目”，在 Cage 显示的客机授权窗口中确认，再点“验证授权”。连接完成后，普通终端、Claude Code 和编辑器使用同一共享目录。
 
-If the authorization window cannot be shown, allow Cage Guest Window in the virtual Mac's "System Settings → Privacy & Security → Screen & System Audio Recording", then reopen the helper as the system prompts. If you can see the window but cannot click it, allow Cage Guest Window under "Accessibility" on the same settings page, then click again.
+如果无法显示授权窗口，在虚拟 Mac 的「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中允许 Cage Guest Window，并按系统提示重新打开助手。如果能看到窗口但无法点击，在同一设置页的「辅助功能」中允许 Cage Guest Window，再重新点击。
 
-To reduce background load, macOS guests turn off Spotlight file indexing, and Windows guests disable Windows Search indexing and the SysMain preloading service; existing environments get this on the next guest component update. File search inside the guest can therefore only look up files by name one by one. To restore them, run `sudo mdutil -a -i on` in the virtual Mac's terminal, or re-enable both services in "Services" in the Windows guest; a later guest component update turns them off again.
+为减少后台占用，macOS 客机关闭了聚焦（Spotlight）文件索引，Windows 客机停用了 Windows Search 索引和 SysMain 预加载服务；已有环境在下一次更新客机组件时生效。客机内的文件搜索因此只能按文件名逐个查找。需要恢复时，在虚拟 Mac 的终端执行 `sudo mdutil -a -i on`，或在 Windows 客机的“服务”中重新启用这两项服务；之后再次更新客机组件会重新关闭。
 
-macOS sessions created earlier may still be bound to a private guest folder. When restoring such a session, Cage shows a note about the original folder and keeps the history and files in it. To share files with the host, add a project folder and start a new session.
+较早创建的 macOS 会话可能仍绑定客机私有目录。恢复此类会话时，Cage 会显示原目录提示，保留其中的历史和文件。需要与主机共享文件时，添加项目文件夹后新建会话。
 
-## Existing environments and changing the system
+## 已有环境与更换系统
 
-Updating Cage, reinstalling the app or restarting does not change the guest system or erase the original disk. Environments already using Debian keep their original tools, files and sign-in data.
+更新 Cage、重装应用或重新启动不会更换客机系统，也不会清空原磁盘。已经使用 Debian 的环境继续保留原来的工具、文件和登录资料。
 
-Changing the guest system requires a separate install, and the new system has its own account, apps and sign-in state. Keep a full backup of the original environment and prepare storage space for the new system. Do not treat choosing a system as an in-place conversion of the original disk. When backing up macOS, keep the virtual hardware identity and auxiliary storage too. For Windows, keep the VM configuration, system disk and associated virtual TPM state. For full steps, see [Back up, reinstall and uninstall](maintenance.md#back-up-reinstall-and-uninstall).
+更换客机系统需要独立安装，新系统有自己的账户、应用和登录状态。保留原环境的完整备份，并为新系统准备存储空间；不要把选择系统当作对原磁盘的就地转换。备份 macOS 时需一并保留虚拟硬件身份和辅助存储，Windows 则需保留虚拟机配置、系统盘及关联的虚拟 TPM 状态。完整步骤见[备份、重装与卸载](maintenance.md#备份重装与卸载)。
 
-## How cloud and phone work together
+## 云端和手机如何配合
 
-Cloud mode runs on your own Linux server, using containers, without requiring KVM on the server. It is separate from the choice of local guest system. After you enter the remote host through the sidebar SSH, projects, programs and network exit all belong to the chosen server, and the local virtual machine can stay off. See [Cloud deployment and SSH](cloud.md).
+云端模式运行在自己的 Linux 服务器上，使用容器，无需服务器提供 KVM；它与本机客机系统的选择分开。通过侧栏 SSH 进入远端后，项目、程序和网络出口都属于所选服务器，本机虚拟机可以保持关闭。见[云端部署与 SSH](cloud.md)。
 
-The phone is used to connect to Cage on the computer, resume Claude Code sessions, approve tools and operate remote windows, while tasks still run on the computer. The phone does not install the desktop guest systems above. For connection methods, see [Phone connection and remote sessions](mobile.md).
+手机用于连接电脑上的 Cage，接续 Claude Code 会话、处理工具审批和操作远程窗口，任务仍在电脑上运行。手机不会安装上述桌面客机系统；连接方式见[手机连接与远程会话](mobile.md)。
 
-The phone Desktop for a macOS guest shares the same Claude window and sign-in state as Cage on the computer. When you need to sign in to Claude through an external browser, complete the sign-in in Cage on the computer, and the phone then continues using that sign-in state. When the virtual Mac locks the screen or switches system accounts, the original phone graphics session ends, and you need to sign in to the original guest account and reopen it.
+macOS 客机的手机 Desktop 共享电脑 Cage 中的同一个 Claude 窗口和登录状态。需要通过外部浏览器登录 Claude 时，在电脑 Cage 中完成登录，手机随后继续使用该登录状态。虚拟 Mac 锁屏或切换系统账户后，原手机图形会话结束，需要登录原客机账户后重新打开。
 
-## Environment storage and project recovery
+## 环境存储与项目恢复
 
-When the disk holding environment storage is not connected, or migration has not finished, the workbench shows "Environment storage needs recovery". After you connect the original disk, click "Retry recovery" on the projects and environment page in settings. On Windows, if it says the system helper needs repair, use "Repair system management helper and recover", and continue after completing system authorization. Before recovery completes, do not create another environment or delete the original virtual disk.
+环境存储所在磁盘未连接或迁移尚未完成时，工作台会提示“环境存储需要恢复”。连接原磁盘后，在设置的项目与环境页面点击“重试恢复”；Windows 如提示系统助手需要修复，使用“修复系统助手并恢复”，完成系统授权后继续。恢复完成前不要另建环境或删除原虚拟磁盘。
 
-When a macOS project connection hits a permission problem, follow the prompt to open the corresponding file sharing, screen recording or accessibility authorization entry. After completing authorization and closing the maintenance window, Cage rechecks the project connection. If guest sign-in is needed, sign in and unlock the regular account first, then retry the project.
+macOS 项目连接遇到权限问题时，按提示打开对应的文件共享、屏幕录制或辅助功能授权入口。完成授权并关闭维护窗口后，Cage 会重新检查项目连接。需要客机登录时，先登录并解锁普通账户，再重试项目。
 
-If an old default project is in the Cage configuration directory, the files and environment identity in that directory are kept after the upgrade. Find the project in the old directory shown on the settings page, move it to a dedicated project folder outside the configuration directory, then open it from the workbench.
-## Name and device settings at creation
+旧版默认项目若位于 Cage 配置目录中，升级后保留该目录中的文件与环境身份。请按设置页显示的旧目录找到项目，将其移至配置目录之外的专用项目文件夹后，再从工作台打开。
+## 创建时的名称与设备配置
 
-In "System and storage" of first setup you can enter or randomly generate the host name; Linux also supports separate accounts, home folders, display size and the control extension name. Use names that are natural, easy to remember and different from your previous environment identities. The Linux audio output name is chosen automatically from a library of real product models, and the browser keeps the identity of its actual version.
+首次设置的“系统与存储”中可以填写或随机生成主机名；Linux 还支持独立账户、主目录、显示尺寸和控制扩展名称。建议使用自然、易记、与你以往环境身份不同的名称。Linux 音频输出从真实产品型号库中自动选择名称，浏览器保持实际版本的身份信息。
 
-Graphics settings offer ANGLE backend choices by guest system; QEMU guests on Linux hosts can also try VirGL acceleration. They depend on the guest's actual devices and drivers; choosing a model alone cannot give you the matching physical graphics card. The browser can also turn off WebGL or block Canvas image reading by hand, which may affect some sites.
+图形设置按客机系统提供 ANGLE 后端选择；Linux 主机的 QEMU 客机还可尝试 VirGL 加速。依赖客机实际设备与驱动，不能仅靠选择一个型号就获得对应的实体显卡。浏览器也可手动关闭 WebGL 或阻止 Canvas 图像读取，可能影响部分网站。
 
-After startup you can check the browser and Claude Desktop in the safety check panel; the Desktop toolbar also has "Check environment". The checks list the actual evidence, software fallback and items not observed; the internal renderer of Claude Desktop has no supported self-check interface yet. The settings are saved with the environment; see [guest creation settings](../guest-profile.md).
+启动后可在安全检查面板检测浏览器和 Claude Desktop；Desktop 工具栏也有“检测环境”。检测会列出实际证据、软件回退及未观测项，Claude Desktop 内部渲染器尚无受支持的自检接口。设置随环境保存，详见[客机创建配置](../guest-profile.md)。
