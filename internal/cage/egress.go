@@ -80,7 +80,7 @@ func proxyConnectionError(ctx context.Context, action string, err error) error {
 			err = errors.Join(context.DeadlineExceeded, err)
 		}
 	}
-	return usererror.Wrap(action, err, "Check the proxy. The request will not fall back to a direct connection.")
+	return usererror.Wrap(action, err, "请检查代理；请求不会改为直连。")
 }
 
 // DialContext is used for all guest TCP connections and DoH. DNS names are
@@ -107,17 +107,17 @@ func (e *Egress) DialContext(ctx context.Context, network, addr string) (net.Con
 		}
 		c, err := e.connect.DialContext(ctx, "tcp", e.upstream.Host)
 		if err != nil {
-			return nil, proxyConnectionError(ctx, "Connecting to the specified SOCKS5 proxy", err)
+			return nil, proxyConnectionError(ctx, "连接指定 SOCKS5 代理", err)
 		}
 		if _, err := handshake.DialWithConn(ctx, c, "tcp", addr); err != nil {
 			_ = c.Close()
-			return nil, proxyConnectionError(ctx, "connect to the specified SOCKS5 proxy", err)
+			return nil, proxyConnectionError(ctx, "连接指定 SOCKS5 代理", err)
 		}
 		return c, nil
 	}
 	conn, err := e.connect.DialContext(ctx, "tcp", e.upstream.Host)
 	if err != nil {
-		return nil, proxyConnectionError(ctx, "Connecting to the specified proxy", err)
+		return nil, proxyConnectionError(ctx, "连接指定代理", err)
 	}
 	// Cancellation must interrupt a stalled CONNECT response, not only the
 	// initial TCP connect. Stop the callback before returning a live tunnel.
@@ -136,7 +136,7 @@ func (e *Egress) DialContext(ctx context.Context, network, addr string) (net.Con
 	if e.upstream.Scheme == "https" {
 		t := tls.Client(conn, &tls.Config{ServerName: e.upstream.Hostname(), MinVersion: tls.VersionTLS12})
 		if err = t.HandshakeContext(ctx); err != nil {
-			return nil, proxyConnectionError(ctx, "Verifying the encrypted connection to the HTTPS proxy", err)
+			return nil, proxyConnectionError(ctx, "验证 HTTPS 代理的加密连接", err)
 		}
 		conn = t
 	}
@@ -146,15 +146,15 @@ func (e *Egress) DialContext(ctx context.Context, network, addr string) (net.Con
 		req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(e.upstream.User.Username()+":"+p)))
 	}
 	if err = req.Write(conn); err != nil {
-		return nil, proxyConnectionError(ctx, "Sending the proxy CONNECT request", err)
+		return nil, proxyConnectionError(ctx, "发送代理 CONNECT 请求", err)
 	}
 	r := bufio.NewReader(conn)
 	resp, err := http.ReadResponse(r, req)
 	if err != nil {
-		return nil, proxyConnectionError(ctx, "Reading the proxy CONNECT response", err)
+		return nil, proxyConnectionError(ctx, "读取代理 CONNECT 响应", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("The proxy rejected the CONNECT request (HTTP %d). The request will not fall back to a direct connection", resp.StatusCode)
+		return nil, fmt.Errorf("代理拒绝 CONNECT 请求（HTTP %d）；请求不会改为直连", resp.StatusCode)
 	}
 	conn.SetDeadline(time.Time{})
 	ok = true

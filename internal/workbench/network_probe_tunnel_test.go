@@ -83,10 +83,10 @@ func TestExitProbeTimeoutKeepsLiveTunnelUntilManualPause(t *testing.T) {
 		t.Fatalf("sampling timeout changed permission: before=%+v after=%+v", before, after)
 	}
 	echo("after timeout")
-	if !strings.Contains(s.currentNetworkErrorLocked(), "timed out") {
+	if !strings.Contains(s.currentNetworkErrorLocked(), "超时") {
 		t.Fatal("sampling timeout was not visible")
 	}
-	if err := s.pauseNetworkNow("Manual pause"); err != nil {
+	if err := s.pauseNetworkNow("手动暂停"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := io.WriteString(conn, "after pause"); err == nil {

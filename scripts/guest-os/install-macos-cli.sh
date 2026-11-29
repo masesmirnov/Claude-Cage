@@ -57,7 +57,7 @@ if [[ -x $existing ]]; then
     [[ $installed =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 fi
 if [[ $components == --components ]]; then
-    [[ -x $runtime/bin/python3 && -n $installed && -x $runtime/bin/git ]] || { echo 'Update the environment tools first, then sync the components.' >&2; exit 1; }
+    [[ -x $runtime/bin/python3 && -n $installed && -x $runtime/bin/git ]] || { echo '请先更新环境工具，再同步组件。' >&2; exit 1; }
     claude=$existing
 else
 cp "$kit"/{claude,uv.tar.gz,python.tar.gz,git.tar.gz,gh.zip} .

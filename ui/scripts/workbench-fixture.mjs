@@ -53,7 +53,7 @@ export async function createWorkbench({
     requests: [],
     terminalConnections: 0,
     initialization: structuredClone(initialization),
-    account: { exists: true, unlocked: true, username: "Forest Studio", avatar: "" },
+    account: { exists: true, unlocked: true, username: "林间工作室", avatar: "" },
     accountPassword: "fixture-password",
     failAccountSave: false,
     settings: {
@@ -125,21 +125,21 @@ export async function createWorkbench({
     if (path === "/account") return route.fulfill({ json: accountView() });
     if (path.startsWith("/account/")) {
       const action = path.split("/").at(-1);
-      if (!["create", "unlock"].includes(action) && !state.account.unlocked) return route.fulfill({ status: 423, body: "Unlock Cage first" });
+      if (!["create", "unlock"].includes(action) && !state.account.unlocked) return route.fulfill({ status: 423, body: "请先解锁 Cage" });
       if (action === "create") {
-        if (state.account.exists || !body.username?.trim() || body.password?.length < 8 || body.password !== body.confirm_password) return route.fulfill({ status: 400, body: "Invalid account details" });
+        if (state.account.exists || !body.username?.trim() || body.password?.length < 8 || body.password !== body.confirm_password) return route.fulfill({ status: 400, body: "账户信息无效" });
         Object.assign(state.account, { exists: true, unlocked: true, username: body.username.trim(), avatar: body.avatar || "" });
         state.accountPassword = body.password;
       } else if (action === "unlock") {
-        if (body.password !== state.accountPassword) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "Incorrect password" });
+        if (body.password !== state.accountPassword) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "密码不正确" });
         state.account.unlocked = true;
         state.account.require_authentication = false;
       } else if (action === "profile") {
-        if (state.failAccountSave) return route.fulfill({ status: 400, body: "Details could not be saved. Try again." });
+        if (state.failAccountSave) return route.fulfill({ status: 400, body: "资料未能保存，请重试" });
         Object.assign(state.account, { username: body.username.trim(), avatar: body.avatar });
       } else if (action === "password") {
-        if (body.old_password !== state.accountPassword) return route.fulfill({ status: 400, body: "Incorrect password" });
-        if (body.password?.length < 8 || body.password !== body.confirm_password) return route.fulfill({ status: 400, body: "Invalid new password" });
+        if (body.old_password !== state.accountPassword) return route.fulfill({ status: 400, body: "密码不正确" });
+        if (body.password?.length < 8 || body.password !== body.confirm_password) return route.fulfill({ status: 400, body: "新密码无效" });
         state.accountPassword = body.password;
       } else if (action === "lock") { state.account.unlocked = false; state.account.require_authentication = true; }
       else if (action === "suspend") state.account.unlocked = false;
@@ -154,7 +154,7 @@ export async function createWorkbench({
       }
       return route.fulfill({ json: accountView() });
     }
-    if (!state.account.unlocked && !["/session", "/launch", "/appearance"].includes(path)) return route.fulfill({ status: 423, body: "Cage is locked. Sign in first." });
+    if (!state.account.unlocked && !["/session", "/launch", "/appearance"].includes(path)) return route.fulfill({ status: 423, body: "Cage 已锁定，请先登录" });
     if (browserRequest && path.startsWith("/browser/") && path !== "/browser/events") return browserRequest(route, path, body);
     if (path.startsWith("/cli/")) {
       if (cliRequest) return cliRequest(route, path, body);
@@ -162,7 +162,7 @@ export async function createWorkbench({
       if (account) return route.fulfill({ json: { session: { id: account[1] }, supported: false, candidates: [] } });
       return route.fulfill({ json: { sessions: [], notice: "" } });
     }
-    if (startupFailure && path === "/status") return route.fulfill({ status: 503, body: "Test: control service unavailable" });
+    if (startupFailure && path === "/status") return route.fulfill({ status: 503, body: "测试：控制服务暂不可用" });
     let result = {};
     if (path === "/favorites") {
       if (favoritesRequest) return route.fulfill(await favoritesRequest(request));
@@ -175,7 +175,7 @@ export async function createWorkbench({
         if (state.failAppearance)
           return route.fulfill({
             status: 500,
-            body: "Appearance settings could not be saved. Try again.",
+            body: "外观设置未能保存，请重试",
           });
         state.appearance = structuredClone(body);
       }
@@ -188,8 +188,8 @@ export async function createWorkbench({
         sources: [
           {
             id: "fixture-source",
-            name: "Test source",
-            nodes: [{ id: "fixture-node", name: "Test node", type: "http" }],
+            name: "测试来源",
+            nodes: [{ id: "fixture-node", name: "测试节点", type: "http" }],
             remote: false,
             interval_hours: 0,
           },
@@ -198,7 +198,7 @@ export async function createWorkbench({
         core_available: true,
         running: true,
         state: state.status.vm_running ? "ready" : "prepared",
-        state_label: state.status.vm_running ? "Online" : "Waiting to start environment",
+        state_label: state.status.vm_running ? "已联网" : "待启动环境",
         network_open: Boolean(state.status.vm_running),
       };
     else if (path === "/settings" && request.method() === "GET")
@@ -206,13 +206,13 @@ export async function createWorkbench({
     else if (path === "/status")
       result = { ...state.status, workspace: state.settings.workspace };
     else if (path === "/projects/refresh") {
-      if (state.failRefresh) return route.fulfill({ status: 502, contentType: "text/plain; charset=utf-8", body: "Project files could not be refreshed; please try again later" });
+      if (state.failRefresh) return route.fulfill({ status: 502, contentType: "text/plain; charset=utf-8", body: "项目文件未能刷新，请稍后重试" });
       state.projectRefreshes = (state.projectRefreshes || 0) + 1;
       result = { refreshed: true };
     }
     else if (path === "/projects/remove") {
-      if (!body.workspace) return route.fulfill({ status: 400, body: "Choose an added project" });
-      if (state.failRemove || state.terminals.some(terminal => terminal.workspace === body.workspace && !terminal.closed) || state.tabs.some(tab => tab.kind === "editor" && tab.workspace === body.workspace)) return route.fulfill({ status: 409, contentType: "text/plain; charset=utf-8", body: "Close this project's terminals and editors first, then remove the project" });
+      if (!body.workspace) return route.fulfill({ status: 400, body: "请选择已添加的项目" });
+      if (state.failRemove || state.terminals.some(terminal => terminal.workspace === body.workspace && !terminal.closed) || state.tabs.some(tab => tab.kind === "editor" && tab.workspace === body.workspace)) return route.fulfill({ status: 409, contentType: "text/plain; charset=utf-8", body: "请先关闭此项目的终端和编辑器，再移除项目" });
       const members = state.status.project_groups?.find(group => group.workspace === body.workspace)?.folders || [body.workspace];
       state.status.projects = state.status.projects.filter(path => !members.includes(path));
       if (state.status.project_groups) state.status.project_groups = state.status.project_groups.filter(group => !members.includes(group.workspace));
@@ -220,13 +220,13 @@ export async function createWorkbench({
       result = { workspace: state.settings.workspace };
     }
     else if (path === "/projects/save") {
-      if (state.failJob) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "The project folder connection failed; the original project stays unchanged" });
-      if (!body.name?.trim() || !body.folders?.length) return route.fulfill({status:400, body:"Enter a project name and add folders"});
+      if (state.failJob) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "项目文件夹连接失败，原项目保持不变" });
+      if (!body.name?.trim() || !body.folders?.length) return route.fulfill({status:400, body:"请填写项目名称并添加文件夹"});
       const workspace = body.workspace || body.folders[0];
-      if (body.workspace && !body.folders.includes(body.workspace)) return route.fulfill({status:400, body:"Keep the default folder"});
+      if (body.workspace && !body.folders.includes(body.workspace)) return route.fulfill({status:400, body:"请保留默认文件夹"});
       const groups = state.status.project_groups || state.status.projects.map(path => ({workspace:path, name:path.split("/").at(-1), folders:[path]}));
       const previous = groups.find(group => group.workspace === workspace);
-      if (previous?.folders.some(path => !body.folders.includes(path)) && (state.terminals.some(t => previous.folders.includes(t.workspace) && !t.closed) || state.tabs.some(t => t.kind === "editor" && previous.folders.includes(t.workspace)))) return route.fulfill({status:409, body:"Close this project's terminals and editor first"});
+      if (previous?.folders.some(path => !body.folders.includes(path)) && (state.terminals.some(t => previous.folders.includes(t.workspace) && !t.closed) || state.tabs.some(t => t.kind === "editor" && previous.folders.includes(t.workspace)))) return route.fulfill({status:409, body:"请先关闭此项目的终端和编辑器"});
       const folders = [...new Set(body.folders)];
       state.status.project_groups = [...groups.filter(group => group.workspace !== workspace && !folders.includes(group.workspace)), {workspace, name:body.name.trim(), folders}];
       const removed = (previous?.folders || []).filter(path => !folders.includes(path));
@@ -235,8 +235,8 @@ export async function createWorkbench({
       result = {workspace, name:body.name.trim(), folders};
     }
     else if (path === "/projects/open") {
-      if (state.failJob) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "Failed to connect to the project folder. The original project is unchanged." });
-      if (!body.add && !state.status.projects.includes(body.workspace)) return route.fulfill({ status: 400, body: "Choose an authorized project" });
+      if (state.failJob) return route.fulfill({ status: 400, contentType: "text/plain; charset=utf-8", body: "项目文件夹连接失败，原项目保持不变" });
+      if (!body.add && !state.status.projects.includes(body.workspace)) return route.fulfill({ status: 400, body: "请选择已授权的项目" });
       if (body.add && !state.status.projects.includes(body.workspace)) state.status.projects.push(body.workspace);
       if (body.activate) {
         state.settings.workspace = body.workspace;
@@ -250,7 +250,7 @@ export async function createWorkbench({
         return route.fulfill({
           status: 400,
           contentType: "text/plain; charset=utf-8",
-          body: "Save failed. Try again.",
+          body: "保存失败，请重试",
         });
       const id = "job-" + ++state.sequence;
       const switching = state.settings.workspace !== body.workspace;
@@ -269,7 +269,7 @@ export async function createWorkbench({
         id,
         kind: switching ? "project" : "settings",
         running: false,
-        error: state.failJob ? "Failed to connect to the project folder. The original project is unchanged." : "",
+        error: state.failJob ? "项目文件夹连接失败，原项目保持不变" : "",
       };
       result = { id };
     } else if (path === "/start") {
@@ -301,14 +301,14 @@ export async function createWorkbench({
       });
     else if (path === "/browser/preferences") {
       if (request.method() === "POST") {
-        if (state.failSave) return route.fulfill({ status: 500, body: "Browser settings could not be saved. Try again." });
+        if (state.failSave) return route.fulfill({ status: 500, body: "浏览器设置保存失败，请重试" });
         state.settings.browser_home_url = body.browser_home_url;
       }
       result = { browser_home_url: state.settings.browser_home_url };
     }
     else if (path === "/browser/settings") {
       let tab = state.tabs.find(tab => tab.kind === "browser-settings");
-      if (!tab) { tab = { id: "browser-settings", kind: "browser-settings", title: "Settings", url: "cage://settings#general" }; state.tabs.push(tab); }
+      if (!tab) { tab = { id: "browser-settings", kind: "browser-settings", title: "设置", url: "cage://settings#general" }; state.tabs.push(tab); }
       tab.url = "cage://settings#" + (body?.mode || "general"); state.active = tab.id; result = tab;
     }
     else if (path === "/browser/extensions") result = { items: [] };
@@ -323,11 +323,11 @@ export async function createWorkbench({
       )
         return route.fulfill({
           status: 400,
-          body: "Add this folder through Open project first",
+          body: "请先通过打开项目添加该文件夹",
         });
       const tab = {
         id: "term-" + ++state.sequence,
-        title: "Terminal " + (state.terminals.length + 1),
+        title: "终端 " + (state.terminals.length + 1),
         workspace: body?.workspace || state.settings.workspace,
       };
       state.terminals.push(tab);
@@ -344,7 +344,7 @@ export async function createWorkbench({
       if (path.endsWith("editor") && !state.status.projects.includes(workspace))
         return route.fulfill({
           status: 400,
-          body: "Add this folder through Open project first",
+          body: "请先通过打开项目添加该文件夹",
         });
       let tab =
         path.endsWith("editor") &&
@@ -356,7 +356,7 @@ export async function createWorkbench({
           id: "web-" + ++state.sequence,
           kind: path.endsWith("editor") ? "editor" : "web",
           workspace: path.endsWith("editor") ? workspace : undefined,
-          title: path.endsWith("editor") ? "File editor" : "New tab",
+          title: path.endsWith("editor") ? "文件编辑器" : "新标签页",
           url: body?.url || state.settings.browser_home_url,
         };
         state.tabs.push(tab);
@@ -370,7 +370,7 @@ export async function createWorkbench({
     } else if (path === "/browser/navigate")
       Object.assign(
         state.tabs.find((tab) => tab.id === body.id),
-        { url: body.url, title: "Local preview" },
+        { url: body.url, title: "本地预览" },
       );
     else if (path === "/settings/probe")
       result = {
@@ -384,7 +384,7 @@ export async function createWorkbench({
   });
   if (beforeNavigate) await beforeNavigate(page, state);
   await page.goto(url || process.env.CAGE_UI_URL || "http://127.0.0.1:5198");
-  if (waitForReady && !startupFailure && !state.status.vm_running && clientContext.mode !== "none") await page.getByRole("heading", { name: state.initialization.required ? state.initialization.started ? "Install and check the guest environment" : "Prepare a separate environment for Cage" : "Start the Cage environment first" }).waitFor();
+  if (waitForReady && !startupFailure && !state.status.vm_running && clientContext.mode !== "none") await page.getByRole("heading", { name: state.initialization.required ? state.initialization.started ? "安装并检查客机环境" : "为 Cage 准备独立环境" : "先启动 Cage 环境" }).waitFor();
   return { browser, context, page, state, errors };
 }
 

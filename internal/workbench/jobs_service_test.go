@@ -52,7 +52,7 @@ func TestLogoutJoinsRunningStopAndLocksOnlyAfterSuccess(t *testing.T) {
 			state := awaitJobIdle(t, &s.jobs)
 			view := s.account.view()
 			if fail {
-				if !view.Unlocked || view.RequireAuthentication || !strings.Contains(state.Error, "Stopping the environment failed") {
+				if !view.Unlocked || view.RequireAuthentication || !strings.Contains(state.Error, "停止环境失败") {
 					t.Fatalf("failed stop changed account access: %+v, job %+v", view, state)
 				}
 				return
@@ -134,7 +134,7 @@ func TestAcceptedJobOutlivesSubmittingHTTPRequest(t *testing.T) {
 	}
 	finish()
 	state := awaitJobIdle(t, &s.jobs)
-	if state.Error != "" || state.Message != "Done" {
+	if state.Error != "" || state.Message != "已完成" {
 		t.Fatalf("independent job failed: %+v", state)
 	}
 }

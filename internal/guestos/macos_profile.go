@@ -119,7 +119,7 @@ func BindNewMacOSProfile(profile, user string, hostKey []byte, id uuid.UUID) err
 		return err
 	}
 	if install == nil || id == uuid.Nil || install.ID != id || install.System != MacOS {
-		return errors.New("The first-time setup does not match the current installation record.")
+		return errors.New("首次设置与当前安装记录不匹配")
 	}
 	recovery, err := LoadMacOSInstallRecovery(profile)
 	if err != nil {
@@ -127,7 +127,7 @@ func BindNewMacOSProfile(profile, user string, hostKey []byte, id uuid.UUID) err
 	}
 	if recovery == nil || recovery.InstallationID != id || recovery.User != user ||
 		recovery.Phase != MacOSInstallServicesPrepared {
-		return errors.New("The macOS guest has not finished provisioning components and services")
+		return errors.New("macOS 客机尚未完成组件和服务置备")
 	}
 	if err := bindMacOSProfile(profile, user, hostKey, id.String()); err != nil {
 		return err
@@ -159,7 +159,7 @@ func bindMacOSProfile(profile, user string, hostKey []byte, setupID string) erro
 	}
 	if identity != nil {
 		if setupID != "" && setupID != identity.Installation.String() {
-			return errors.New("The Intel macOS install identity does not match")
+			return errors.New("Intel macOS 安装身份不一致")
 		}
 		m.Version, m.Backend, m.UUID = 2, MacOSQEMU, identity.UUID
 	}
@@ -220,7 +220,7 @@ func FinishMacOSSetup(profile, setupID string) error {
 		return err
 	}
 	if bound == nil || !validSetupID(setupID) || bound.SetupID != setupID {
-		return errors.New("The first-time setup was closed or the installation instance has changed.")
+		return errors.New("首次设置已关闭或安装实例已变更")
 	}
 	bound.SetupID = ""
 	data, err := json.Marshal(bound)

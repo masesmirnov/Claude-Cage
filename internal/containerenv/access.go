@@ -30,7 +30,7 @@ func (r *Runtime) ensureSSHKey() ([]byte, error) {
 		}
 		key, err := ssh.ParsePrivateKey(data)
 		if err != nil {
-			return nil, errors.New("Invalid container SSH key. The existing key was not overwritten.")
+			return nil, errors.New("容器 SSH 密钥无效；未覆盖现有密钥")
 		}
 		return ssh.MarshalAuthorizedKey(key.PublicKey()), nil
 	} else if !os.IsNotExist(err) {
@@ -70,7 +70,7 @@ func (r *Runtime) InstallAccess(ctx context.Context) error {
 		return err
 	}
 	if !inspection.State.Running {
-		return errors.New("Start the container first.")
+		return errors.New("请先启动容器")
 	}
 	profile, err := guestprofile.Load(r.profile)
 	if err != nil {
@@ -99,7 +99,7 @@ sshd -t
 systemctl reload ssh
 `
 		if _, err = r.output(ctx, "exec", "--user", "0", inspection.State.ContainerID, "/bin/sh", "-c", script, "sh", profile.Username, profile.BrowserUsername, profile.WorkHomePath(), profile.BrowserHomePath()); err != nil {
-			return errors.New("Cannot initialize the new container account; the original container files were kept")
+			return errors.New("无法初始化新容器账户；原容器文件已保留")
 		}
 	}
 	public, err := r.ensureSSHKey()
@@ -119,11 +119,11 @@ cat /etc/ssh/ssh_host_ed25519_key.pub
 	var output bytes.Buffer
 	command.Stdout = &limitedWriter{writer: &output, left: 4096}
 	if err := command.Run(); err != nil {
-		return errors.New("Could not configure container SSH access.")
+		return errors.New("无法配置容器 SSH 访问")
 	}
 	key, _, _, rest, err := ssh.ParseAuthorizedKey(output.Bytes())
 	if err != nil || len(bytes.TrimSpace(rest)) != 0 || key.Type() != ssh.KeyAlgoED25519 {
-		return errors.New("Invalid container SSH host key.")
+		return errors.New("容器 SSH 主机密钥无效")
 	}
 	line := "cage-container-" + r.identity + " " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))) + "\n"
 	path := filepath.Join(r.InstanceDir(), "known_hosts")
@@ -132,7 +132,7 @@ cat /etc/ssh/ssh_host_ed25519_key.pub
 			return err
 		}
 		if !bytes.Equal(old, []byte(line)) {
-			return errors.New("The container SSH host key has changed. Refusing to overwrite the trust record.")
+			return errors.New("容器 SSH 主机密钥已变化；拒绝覆盖信任记录")
 		}
 		return nil
 	} else if !os.IsNotExist(err) {
@@ -143,14 +143,14 @@ cat /etc/ssh/ssh_host_ed25519_key.pub
 
 func sshConfigValue(value string) (string, error) {
 	if strings.ContainsAny(value, "\x00\r\n") {
-		return "", errors.New("Invalid SSH configuration path.")
+		return "", errors.New("SSH 配置路径无效")
 	}
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`, nil
 }
 
 func (r *Runtime) writeSSHConfig(port int, user string) error {
 	if port < 1024 || port > 65535 {
-		return errors.New("Invalid container SSH entry port.")
+		return errors.New("容器 SSH 入口端口无效")
 	}
 	identity, err := sshConfigValue(filepath.Join(r.InstanceDir(), "id_ed25519"))
 	if err != nil {
@@ -180,7 +180,7 @@ func (r *Runtime) Stop(ctx context.Context) error {
 		return err
 	}
 	if !rootless {
-		return errors.New("Refusing to operate a non-rootless container engine.")
+		return errors.New("拒绝操作非 rootless 容器引擎")
 	}
 	container, err := r.inspectContainer(ctx)
 	if err != nil {
@@ -191,7 +191,7 @@ func (r *Runtime) Stop(ctx context.Context) error {
 	}
 	if client, err := cage.OpenGateClient(r.InstanceDir()); err == nil {
 		closeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, _ = client.Close(closeCtx, "Container is stopping")
+		_, _ = client.Close(closeCtx, "容器正在停止")
 		cancel()
 	}
 	if container.State.Running {
@@ -205,7 +205,7 @@ func (r *Runtime) Stop(ctx context.Context) error {
 	defer cancel()
 	release, err := lockRuntime(cleanupCtx, filepath.Join(r.InstanceDir(), "network.lock"))
 	if err != nil {
-		return errors.New("The container has stopped, but the network service is still exiting. The original files were kept; try again later.")
+		return errors.New("容器已停止，网络服务仍在退出；原文件保留，请稍后重试")
 	}
 	defer release()
 	for _, name := range []string{"network.json", "cage-running.json"} {

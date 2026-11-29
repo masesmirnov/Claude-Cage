@@ -31,7 +31,7 @@ func runMacGuest(ctx context.Context, profile, state string, args []string) erro
 		manifest := flags.String("manifest", "", "")
 		updateTools := flags.Bool("tools", false, "")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || !filepath.IsAbs(*manifest) {
-			return errors.New("The native component update manifest for this run is required.")
+			return errors.New("需要本次原生组件更新清单")
 		}
 		exe, err := os.Executable()
 		if err != nil {
@@ -99,7 +99,7 @@ func runMacGuest(ctx context.Context, profile, state string, args []string) erro
 		if recovery != nil {
 			install, err := guestos.LoadInstallation(profile)
 			if err != nil || install == nil {
-				return errors.New("The macOS recovery is missing the original installation record")
+				return errors.New("macOS 恢复缺少原安装记录")
 			}
 			media := install.Media
 			if media == "" && m.Backend != guestos.MacOSQEMU {

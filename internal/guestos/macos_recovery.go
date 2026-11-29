@@ -38,7 +38,7 @@ func (r MacOSInstallRecovery) Validate() error {
 		!ValidMacOSAccountName(r.User) || len(r.MachineID) != 64 ||
 		strings.Trim(r.MachineID, "0123456789abcdef") != "" ||
 		!validMacOSInstallPhase(r.Phase) || len(r.LastError) > 4096 {
-		return errors.New("The macOS install recovery record is invalid")
+		return errors.New("macOS 安装恢复记录无效")
 	}
 	return nil
 }
@@ -98,7 +98,7 @@ func validateMacOSInstallDisk(profile string) error {
 		return err
 	}
 	if !info.Mode().IsRegular() || info.Size() == 0 {
-		return errors.New("The macOS guest system disk is not ready yet")
+		return errors.New("macOS 客机系统盘尚未就绪")
 	}
 	return nil
 }
@@ -112,7 +112,7 @@ func LoadMacOSInstallRecovery(profile string) (*MacOSInstallRecovery, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > 8192 {
-		return nil, errors.New("The macOS install recovery record cannot be read")
+		return nil, errors.New("macOS 安装恢复记录无法读取")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -122,7 +122,7 @@ func LoadMacOSInstallRecovery(profile string) (*MacOSInstallRecovery, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&recovery) != nil || decoder.Decode(new(any)) != io.EOF {
-		return nil, errors.New("The macOS install recovery record has an invalid format")
+		return nil, errors.New("macOS 安装恢复记录格式无效")
 	}
 	if err := recovery.Validate(); err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func LoadMacOSInstallRecovery(profile string) (*MacOSInstallRecovery, error) {
 		return nil, err
 	}
 	if install == nil || install.System != MacOS || install.ID != recovery.InstallationID {
-		return nil, errors.New("The macOS install recovery record does not match the pending installation")
+		return nil, errors.New("macOS 安装恢复记录与 pending 安装不匹配")
 	}
 	machineID, err := macMachineID(profile)
 	if err != nil {
@@ -142,7 +142,7 @@ func LoadMacOSInstallRecovery(profile string) (*MacOSInstallRecovery, error) {
 		return nil, err
 	}
 	if machineID != recovery.MachineID {
-		return nil, errors.New("The macOS install recovery record does not match the current guest")
+		return nil, errors.New("macOS 安装恢复记录与当前客机不匹配")
 	}
 	return &recovery, nil
 }
@@ -153,10 +153,10 @@ func CreateMacOSInstallRecovery(profile, user string, id uuid.UUID) error {
 		return err
 	}
 	if install == nil || install.System != MacOS || install.ID != id {
-		return errors.New("The macOS install recovery does not match the current pending installation")
+		return errors.New("macOS 安装恢复与当前 pending 安装不匹配")
 	}
 	if !ValidMacOSAccountName(user) {
-		return errors.New("The macOS install recovery account is invalid")
+		return errors.New("macOS 安装恢复账户无效")
 	}
 	machineID, err := macMachineID(profile)
 	if err != nil {
@@ -170,28 +170,28 @@ func CreateMacOSInstallRecovery(profile, user string, id uuid.UUID) error {
 		if current.InstallationID == id && current.User == user && current.MachineID == machineID {
 			return nil
 		}
-		return errors.New("Another macOS install recovery record already exists")
+		return errors.New("已有其他 macOS 安装恢复记录")
 	}
 	return writeMacOSInstallRecovery(profile, recovery)
 }
 
 func SetMacOSInstallRecoveryPhase(profile string, id uuid.UUID, phase string, cause error) error {
 	if !validMacOSInstallPhase(phase) {
-		return errors.New("The macOS install recovery stage is invalid")
+		return errors.New("macOS 安装恢复阶段无效")
 	}
 	recovery, err := LoadMacOSInstallRecovery(profile)
 	if err != nil {
 		return err
 	}
 	if recovery == nil || recovery.InstallationID != id {
-		return errors.New("The macOS install recovery record has changed")
+		return errors.New("macOS 安装恢复记录已变化")
 	}
 	allowed := phase == MacOSInstallAwaitingGUIAuthorization || phase == recovery.Phase ||
 		recovery.Phase == MacOSInstallAwaitingGUIAuthorization && phase == MacOSInstallComponentsVerified ||
 		recovery.Phase == MacOSInstallComponentsVerified && phase == MacOSInstallAccountVerified ||
 		recovery.Phase == MacOSInstallAccountVerified && phase == MacOSInstallServicesPrepared
 	if !allowed {
-		return errors.New("The macOS install recovery stage order is invalid")
+		return errors.New("macOS 安装恢复阶段顺序无效")
 	}
 	recovery.Phase = phase
 	recovery.LastError = ""
@@ -207,7 +207,7 @@ func RemoveMacOSInstallRecovery(profile string, id uuid.UUID) error {
 		return err
 	}
 	if recovery == nil || recovery.InstallationID != id {
-		return errors.New("The macOS install recovery record has changed")
+		return errors.New("macOS 安装恢复记录已变化")
 	}
 	return os.Remove(filepath.Join(profile, macOSInstallRecoveryRecord))
 }

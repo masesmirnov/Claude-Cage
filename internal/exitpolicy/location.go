@@ -38,12 +38,12 @@ func Lookup(ctx context.Context, client *http.Client, address net.IP) (Location,
 		}
 		// Only our own summaries reach the UI; transport errors may contain
 		// local network details and provider bodies are untrusted text.
-		failures = append(failures, provider.name+": "+err.Error())
+		failures = append(failures, provider.name+"："+err.Error())
 	}
 	if err := ctx.Err(); err != nil {
 		return Location{}, err
 	}
-	return Location{}, fmt.Errorf("The exit IP was measured, but all location lookups failed (%s). Try again or switch nodes. No direct connection fallback was used", strings.Join(failures, "; "))
+	return Location{}, fmt.Errorf("已测得出口 IP，但位置查询均失败（%s）；请重试或切换节点。未使用直连回退", strings.Join(failures, "；"))
 }
 
 func queryLocation(ctx context.Context, client *http.Client, endpoint string, requireSuccess bool, address net.IP) (Location, error) {
@@ -51,11 +51,11 @@ func queryLocation(ctx context.Context, client *http.Client, endpoint string, re
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return Location{}, errors.New("Invalid lookup address")
+		return Location{}, errors.New("查询地址无效")
 	}
 	r, err := client.Do(req)
 	if err != nil {
-		return Location{}, errors.New("Connection failed or timed out")
+		return Location{}, errors.New("连接失败或超时")
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
@@ -77,13 +77,13 @@ func queryLocation(ctx context.Context, client *http.Client, endpoint string, re
 		(v.Error != nil && *v.Error) ||
 		(requireSuccess && (v.Success == nil || !*v.Success)) ||
 		net.ParseIP(v.IP) == nil || !net.ParseIP(v.IP).Equal(address) {
-		return Location{}, errors.New("Invalid response or IP mismatch")
+		return Location{}, errors.New("响应无效或 IP 不匹配")
 	}
 	country := strings.ToUpper(strings.TrimSpace(v.CountryCode))
 	if len(country) != 2 || country[0] < 'A' || country[0] > 'Z' || country[1] < 'A' || country[1] > 'Z' {
-		return Location{}, errors.New("Missing a valid country or region")
+		return Location{}, errors.New("缺少有效国家或地区")
 	}
-	// accept both string time zones (as in IP.SB/ipwhois.app/GeoJS/ipapi.co) and the object format (timezone.id of ipwho.is)
+	// 同时兼容字符串时区（如 IP.SB/ipwhois.app/GeoJS/ipapi.co）与对象格式（ipwho.is 的 timezone.id）
 	var timezone string
 	if json.Unmarshal(v.Timezone, &timezone) != nil {
 		var zone struct {
@@ -94,12 +94,12 @@ func queryLocation(ctx context.Context, client *http.Client, endpoint string, re
 		}
 	}
 	if timezone == "" || timezone == "Local" {
-		return Location{}, errors.New("Missing a valid time zone")
+		return Location{}, errors.New("缺少有效时区")
 	}
 	if _, err = time.LoadLocation(timezone); err != nil {
-		return Location{}, errors.New("Missing a valid time zone")
+		return Location{}, errors.New("缺少有效时区")
 	}
-	// the country field of ipapi.co is a two-letter code; the full country name is in country_name
+	// ipapi.co 的 country 字段为两位代码，完整国家名位于 country_name
 	countryName := v.CountryName
 	if countryName == "" {
 		countryName = v.Country

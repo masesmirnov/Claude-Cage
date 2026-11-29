@@ -19,7 +19,7 @@ IFS= read -r password
 printf '%s\n' "$password" | dscl /Local/Default -authonly "$user" >/dev/null
 # FileVault prevents system automatic login; retain its protection and report it.
 if fdesetup status | grep -q 'FileVault is On'; then
-    echo 'FileVault is on. Sign in with the guest password.' >&2
+    echo 'FileVault 已启用，请使用客机密码登录。' >&2
     exit 1
 fi
 existing=$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null || true)
@@ -77,4 +77,4 @@ pmset -a sleep 0 displaysleep 0
 # Nobody searches this hidden desktop. Spotlight otherwise indexes every file
 # that tools and package managers write. `mdutil -a -i on` turns it back on.
 mdutil -a -i off >/dev/null 2>&1 || true
-echo 'Guest auto-login and first-run setup are ready.'
+echo '客机自动登录与首次设置已准备。'

@@ -40,28 +40,28 @@ func WindowsProfilePath(root string) string { return filepath.Join(root, "window
 
 func (p WindowsProfile) validate() error {
 	if p.Mode != "" && p.Mode != "hyperv" && p.Mode != "remote" {
-		return errors.New("The Windows work environment run mode is invalid")
+		return errors.New("Windows 工作环境运行模式无效")
 	}
 	if p.SandboxPackage != "" && (!p.Remote() || p.SandboxPackage != p.VMID.String()) {
-		return errors.New("The Windows cloud sandbox ID does not match the bound instance")
+		return errors.New("Windows 云端沙箱标识与绑定的实例不符")
 	}
 	if p.Remote() {
 		machine, err := uuid.Parse(p.MachineID)
 		if err != nil || machine == uuid.Nil || p.NetworkPairingFile != "" {
-			return errors.New("Windows cloud mode needs a machine identity and cannot use Hyper-V network pairing")
+			return errors.New("Windows 云端模式需要机器身份，不能使用 Hyper-V 网络配对")
 		}
 	}
 	if p.Version != 1 || p.VMID == uuid.Nil || !windowsGUISID.MatchString(p.GUIUserSID) ||
 		len(p.GUIUser) > 256 || strings.ContainsAny(p.GUIUser, "\x00\r\n") {
-		return errors.New("Invalid Windows guest ID or graphical user.")
+		return errors.New("Windows 客机标识或图形用户无效")
 	}
 	for _, path := range []string{p.InstanceDirectory, p.RelayExecutable, p.PairingFile} {
 		if !filepath.IsAbs(path) || strings.ContainsAny(path, "\x00\r\n") {
-			return errors.New("The Windows guest configuration needs an absolute local path.")
+			return errors.New("Windows 客机配置需要绝对本机路径")
 		}
 	}
 	if p.NetworkPairingFile != "" && (!filepath.IsAbs(p.NetworkPairingFile) || strings.ContainsAny(p.NetworkPairingFile, "\x00\r\n")) {
-		return errors.New("The Windows guest network pairing needs an absolute local path.")
+		return errors.New("Windows 客机网络配对需要绝对本机路径")
 	}
 	return nil
 }
@@ -76,7 +76,7 @@ func LoadWindowsProfile(root string) (*WindowsProfile, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > 16<<10 {
-		return nil, errors.New("Invalid Windows guest configuration file.")
+		return nil, errors.New("Windows 客机配置文件无效")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -86,7 +86,7 @@ func LoadWindowsProfile(root string) (*WindowsProfile, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&binding) != nil || decoder.Decode(new(any)) != io.EOF {
-		return nil, errors.New("Invalid Windows guest configuration format.")
+		return nil, errors.New("Windows 客机配置格式无效")
 	}
 	if err := binding.validate(); err != nil {
 		return nil, err
@@ -119,23 +119,23 @@ func WindowsRelayCommand(ctx context.Context, root, operation string, args ...st
 		return nil, err
 	}
 	if p == nil {
-		return nil, errors.New("This configuration is not bound to a Windows guest yet.")
+		return nil, errors.New("此配置尚未绑定 Windows 客机")
 	}
 	switch operation {
 	case "headless-status", "headless-terminal", "headless-browser", "headless-safety", "headless-cli":
 		if !p.Remote() {
-			return nil, errors.New("The background terminal is only for Windows cloud environments")
+			return nil, errors.New("后台终端仅用于 Windows 云端环境")
 		}
 	case "status", "diagnostics", "versions":
 	case "stream", "import", "export", "terminal", "browser", "desktop", "attachments", "audio", "resources", "safety", "project-mount", "network-stream", "network-settings", "cli", "cache-maintenance":
 		if p.Remote() {
-			return nil, errors.New("Windows cloud only supports paired background sandbox operations")
+			return nil, errors.New("Windows 云端仅支持已配对的后台沙箱操作")
 		}
 	default:
-		return nil, errors.New("Invalid Windows guest clipboard operation.")
+		return nil, errors.New("Windows 客机剪贴板操作无效")
 	}
 	if len(args) != 0 && !(operation == "export" && len(args) == 1 && args[0] == "--paths-stdin") {
-		return nil, errors.New("Windows guest file paths must be passed through standard input.")
+		return nil, errors.New("Windows 客机文件路径必须通过标准输入传递")
 	}
 	argv := append([]string{"--relay-profile", WindowsProfilePath(root), operation}, args...)
 	return exec.CommandContext(ctx, p.RelayExecutable, argv...), nil

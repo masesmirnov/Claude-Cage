@@ -52,16 +52,16 @@ export function ProxyYAMLInput({
     onReadingChange(false);
     setError("");
     if (files.length !== 1) {
-      setError("Import only one config file at a time; add sources one by one.");
+      setError("一次只能导入一个配置文件，请逐个添加来源。");
       return;
     }
     const value = files[0];
     if (!/\.(ya?ml|json)$/i.test(value.name)) {
-      setError("Choose a .yaml, .yml or .json config file.");
+      setError("请选择 .yaml、.yml 或 .json 配置文件。");
       return;
     }
     if (value.size > 8 * 1024 * 1024) {
-      setError("The file is larger than 8 MiB. Trim the config and try again.");
+      setError("文件超过 8 MiB，请精简配置后重试。");
       return;
     }
     setReading(true);
@@ -70,7 +70,7 @@ export function ProxyYAMLInput({
       const text = await value.text();
       if (current !== request.current) return;
       if (!text.trim()) {
-        setError("The file is empty. Choose a config file that contains nodes.");
+        setError("文件内容为空，请选择含节点的配置文件。");
         return;
       }
       onFileRead(value, text);
@@ -78,7 +78,7 @@ export function ProxyYAMLInput({
       setEdited(false);
     } catch {
       if (current === request.current)
-        setError("Could not read the file. Choose it again or paste the config.");
+        setError("文件读取失败，请重新选择或粘贴配置。");
     } finally {
       if (current === request.current) {
         setReading(false);
@@ -138,7 +138,7 @@ export function ProxyYAMLInput({
         type="button"
         className="proxy-yaml-dropzone"
         disabled={disabled}
-        aria-label={selected ? "Choose a different YAML file" : "Choose a YAML file"}
+        aria-label={selected ? "重新选择 YAML 文件" : "选择 YAML 文件"}
         aria-describedby={`${helpID}${error ? ` ${errorID}` : ""}`}
         aria-busy={reading}
         onClick={() => input.current?.click()}
@@ -155,29 +155,29 @@ export function ProxyYAMLInput({
         <span className="proxy-yaml-file">
           <strong>
             {dragging
-              ? "Release to read the config file"
+              ? "松开以读取配置文件"
               : reading
-                ? "Reading the config…"
+                ? "正在读取配置…"
                 : selected
                   ? selected.name
-                  : "Drag the config file here"}
+                  : "将配置文件拖到这里"}
           </strong>
           <span>
-            {selected ? "Click or drag in another file to replace it" : "Or click to choose a file"}
+            {selected ? "点击或拖入其他文件替换" : "也可以点击选择文件"}
           </span>
         </span>
         <span className="proxy-yaml-choose" aria-hidden="true">
-          {selected ? "Change file" : "Choose file"}
+          {selected ? "更换文件" : "选择文件"}
         </span>
       </button>
       <p id={helpID} className="proxy-yaml-help">
-        Supports YAML / YML / JSON, up to 8 MiB per file
+        支持 YAML / YML / JSON，单个文件不超过 8 MiB
       </p>
       <p className="proxy-yaml-status" role="status">
         {reading
-          ? "Reading the file. Please wait."
+          ? "正在读取文件，请稍候。"
           : selected
-            ? `${fileSize} · ${edited ? "Content edited" : "File read"}, waiting for import and verification`
+            ? `${fileSize} · ${edited ? "内容已编辑" : "文件已读取"}，待导入验证`
             : ""}
       </p>
       {error && (
@@ -187,9 +187,9 @@ export function ProxyYAMLInput({
         </p>
       )}
       <label>
-        {selected ? "Config content" : "Or paste the config directly"}
+        {selected ? "配置内容" : "或直接粘贴配置"}
         <textarea
-          aria-label="Node YAML"
+          aria-label="节点 YAML"
           rows={7}
           value={content}
           disabled={disabled || reading}
@@ -203,7 +203,7 @@ export function ProxyYAMLInput({
         />
       </label>
       <p className="field-help">
-        Only nodes and explicit proxy chains are imported; Cage manages DNS, listening ports and outbound rules itself.
+        只导入节点和明确的代理链，Cage 自行管理 DNS、监听端口及出站规则。
       </p>
     </div>
   );

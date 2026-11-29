@@ -19,16 +19,16 @@ func MacOSSSHPort(config []byte) (int, error) {
 			continue
 		}
 		if len(fields) != 2 || port != 0 {
-			return 0, errors.New("Invalid macOS guest SSH port configuration.")
+			return 0, errors.New("macOS 客机 SSH 端口配置无效")
 		}
 		value, err := strconv.Atoi(fields[1])
 		if err != nil || value < 1 || value > 65535 {
-			return 0, errors.New("Invalid macOS guest SSH port configuration.")
+			return 0, errors.New("macOS 客机 SSH 端口配置无效")
 		}
 		port = value
 	}
 	if port == 0 {
-		return 0, errors.New("The macOS guest SSH port is not ready yet.")
+		return 0, errors.New("macOS 客机 SSH 端口尚未就绪")
 	}
 	return port, nil
 }
@@ -69,7 +69,7 @@ func MacOSSSHArgs(profile, user string) ([]string, error) {
 // MacOSSSHArgs: that set clears all forwards.
 func MacOSScreenSharingSSHArgs(profile, user string, hostPort int) ([]string, error) {
 	if hostPort < 1 || hostPort > 65535 {
-		return nil, errors.New("The local Screen Sharing forwarding port is invalid")
+		return nil, errors.New("本机屏幕共享转发端口无效")
 	}
 	base, err := macOSSSHBaseArgs(profile, user)
 	if err != nil {
@@ -96,12 +96,12 @@ func MacOSProvisionUser(profile string) (string, error) {
 			continue
 		}
 		if len(fields) != 2 || user != "" || (fields[1] != "cage" && fields[1] != "cageprovision") {
-			return "", errors.New("Invalid macOS guest installation account configuration.")
+			return "", errors.New("macOS 客机安装账户配置无效")
 		}
 		user = fields[1]
 	}
 	if user == "" {
-		return "", errors.New("The macOS guest installation account is not ready yet.")
+		return "", errors.New("macOS 客机安装账户尚未就绪")
 	}
 	return user, nil
 }

@@ -48,7 +48,7 @@ try {
     });
   });
   await page.goto(config.url);
-  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const nav = page.getByRole("navigation", { name: "主导航" });
   await nav
     .getByRole("button", { name: "Claude Desktop", exact: true })
     .click();

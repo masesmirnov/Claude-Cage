@@ -299,7 +299,7 @@ func TestReposWalk(t *testing.T) {
 func TestVisible(t *testing.T) {
 	for in, want := range map[string]string{
 		"core.editor = vi":  "core.editor = vi",
-		"été Привет 😀":      "été Привет 😀",
+		"été 日本 😀":          "été 日本 😀",
 		"a\x1b[2Jb":         "a?[2Jb",
 		"a‮b":               "a?b",
 		"a​b⁦c":             "a?b?c",

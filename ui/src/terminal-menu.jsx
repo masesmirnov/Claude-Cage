@@ -51,12 +51,12 @@ export function TerminalMenu({ choice, busy, onClose, onSelect }) {
   }, [choice]);
 
   return (
-    <div ref={menu} id="terminal-create-menu" className="menu terminal-create-menu" role="menu" aria-label="New terminal">
+    <div ref={menu} id="terminal-create-menu" className="menu terminal-create-menu" role="menu" aria-label="新建终端">
       <button role="menuitem" disabled={busy} onClick={() => onSelect("shell")}>
-        <TerminalSquare size={16} />Regular terminal
+        <TerminalSquare size={16} />普通终端
       </button>
       <button role="menuitem" disabled={busy} onClick={() => onSelect("claude")}>
-        <AgentIcon />Claude terminal
+        <AgentIcon />Claude 终端
       </button>
     </div>
   );

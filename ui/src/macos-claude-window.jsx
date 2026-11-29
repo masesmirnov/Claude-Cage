@@ -15,22 +15,22 @@ import { createMacFrameConnection } from "./macos-frame-connection.mjs";
 import "./macos-claude-window.css";
 
 const messages = {
-  requires_gui_login: "Sign in to and unlock the virtual Mac's graphical account first.",
-  screen_recording_permission: "In the virtual Mac's system authorization, allow Cage Guest Window to record the screen.",
-  accessibility_permission: "To control the window, allow Cage Guest Window in the virtual Mac to use accessibility features.",
-  not_running: "Open the app in the virtual Mac.",
-  no_visible_window: "The app has not shown a window yet; open the app again.",
-  identity_error: "The app in the virtual Mac did not pass the signature check.",
-  window_changed: "The active window changed; try again in the new view.",
-  unknown_action: "The guest window input component needs an update. Update the components in environment settings, then try again.",
-  input_connection_required: "Window input needs to reconnect. Restore the view and try again.",
-  input_owned_by_another_view: "Another connection is controlling this window. Wait for it to release its key or drag.",
+  requires_gui_login: "请先登录并解锁虚拟 Mac 的图形账户。",
+  screen_recording_permission: "请在虚拟 Mac 的系统授权中，允许 Cage Guest Window 录制屏幕。",
+  accessibility_permission: "要操作窗口，请允许虚拟 Mac 中的 Cage Guest Window 使用辅助功能。",
+  not_running: "请打开虚拟 Mac 中的应用。",
+  no_visible_window: "应用尚未显示窗口，请重新打开应用。",
+  identity_error: "虚拟 Mac 中的应用未通过签名检查。",
+  window_changed: "活动窗口已变化，请在新画面中重试。",
+  unknown_action: "客机窗口输入组件需要更新，请在环境设置中更新组件后重试。",
+  input_connection_required: "窗口输入需要重新连接，请恢复画面后重试。",
+  input_owned_by_another_view: "另一个连接正在操作此窗口，请等待它释放按键或拖动。",
 };
 
 async function windowRequest(base, action, fields = {}, connection) {
   const result = connection ? await connection.request(action, fields) : await api(base + "/window", { action, ...fields });
   if (result.error) {
-    const error = new Error(messages[result.error] || "Could not read or control the app window in the virtual Mac.");
+    const error = new Error(messages[result.error] || "未能读取或操作虚拟 Mac 中的应用窗口。");
     error.code = result.error;
     throw error;
   }
@@ -127,7 +127,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
       try {
         if (!current || Date.now() >= nextStatus) {
           current = await request("status");
-          if (browser && current.surface !== "browser") throw new Error("Update the macOS environment components to show the Chrome window.");
+          if (browser && current.surface !== "browser") throw new Error("请更新 macOS 环境组件以显示 Chrome 窗口。");
           checkFrame = true;
           nextStatus = Date.now() + 2200;
           if (live() && current.persistent && !connection.current) {
@@ -155,7 +155,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
                 nextStatus = 0;
                 frame.current = null;
                 setImage(null);
-                setError(messages[reason] || "Could not read the virtual Mac's window view. Reconnect.");
+                setError(messages[reason] || "未能读取虚拟 Mac 的窗口画面，请重新连接。");
               }, base);
             }
             frameConnection.current.resize(viewport.current);
@@ -208,7 +208,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
     copy: () => controls.current?.input.copy(),
     paste: () => controls.current?.input.readAndPaste(),
     pasteText: text => controls.current?.input.paste(text),
-    transfer: () => onFallback("", "You can use local copy and paste here."),
+    transfer: () => onFallback("", "可在此使用本机复制、粘贴。"),
   }));
 
   useEffect(() => {
@@ -231,7 +231,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
       systemClipboard: () => true,
       copyText: (sendCopy, valid) => copyGuestText({ request: value => api("/clipboard/copy", value), sendCopy, valid }),
       surface: () => surface.current,
-      inputLabel: "Input to " + appName,
+      inputLabel: "向 " + appName + " 输入",
       tabId: () => frame.current ? `${frame.current.pid}:${frame.current.window}:${frame.current.geometry}` : "",
       isActive: () => Boolean(current.current.screenVisible && current.current.input && frame.current),
       onStatus: text => current.current.onStatus(text),
@@ -242,7 +242,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
         return { available: false };
       }),
       insertComposition: (_, value) => transport.send("ime", value).then(result => {
-        if (value.mode !== "cancel" && !result.available) throw new Error("The input position has changed. Enter it again.");
+        if (value.mode !== "cancel" && !result.available) throw new Error("输入位置已变化，请重新输入");
         return result;
       }),
       preparePaste,
@@ -261,20 +261,20 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
     const transport = lease?.transport || controls.current?.transport;
     const valid = () => target && epoch === generation.current && transport?.valid(target);
     const ready = Promise.resolve(content).then(value => ({ value }), error => ({ error }));
-    if (!transport) { prepared?.dispose(); return Promise.reject(new Error("The window is not connected yet. Try again shortly.")); }
+    if (!transport) { prepared?.dispose(); return Promise.reject(new Error("窗口尚未连接，请稍后重试")); }
     return transport.run(async () => {
       const { value, error } = await ready;
       if (error) throw error;
-      if (!valid()) throw new Error("The window switched; go back to the original window and paste again");
+      if (!valid()) throw new Error("窗口已切换，请回到原窗口重新粘贴");
       setFileError(""); setTransferring(true);
       if (value.files || value.fileSelection) {
-        await sendFiles(value, "desktop", "", { valid, windowTarget: target, onProgress: (loaded, total) => onStatus(total ? `Transferring attachments · ${Math.floor(loaded * 100 / total)}%` : "Transferring attachments…") });
+        await sendFiles(value, "desktop", "", { valid, windowTarget: target, onProgress: (loaded, total) => onStatus(total ? `正在传递附件 · ${Math.floor(loaded * 100 / total)}%` : "正在传递附件…") });
       } else if (value.png) {
         await sendImage(value, "desktop", "", { prepared });
       } else if (value.text) {
         await request("text", { ...target, text: value.text });
       }
-      if (valid()) onStatus(value.text ? "Pasted" : `The attachments were handed to ${appName}; confirm the upload result in the app`);
+      if (valid()) onStatus(value.text ? "已粘贴" : `附件已交给 ${appName}，请在应用中确认上传结果`);
     }).finally(() => { prepared?.dispose(); setTransferring(false); });
   }
   const fileFailure = error => { setFileError(error.message); onStatus(error.message); };
@@ -287,25 +287,25 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
     } catch (error) { fileFailure(error); }
   }
   if (!visible) return null;
-  return <section className="claude-desktop-view mac-claude" aria-label={appName + " in the virtual Mac"}>
+  return <section className="claude-desktop-view mac-claude" aria-label={"虚拟 Mac 中的 " + appName}>
     {(browser || !nativeAvailable()) && <BrowserUploads requests={uploads} onStatus={onStatus} />}
     <DesktopToolbar title={appName} desktop={state} platform="macOS" zoom={zoom} setZoom={setZoom} onConfirm={onConfirm}
       onStop={browser ? undefined : () => action("stop")} refresh={() => refresh(n => n+1)} sidebarCollapsed={sidebarCollapsed} onExpand={onExpand}>
       {browser && <BrowserFavorites ready={Boolean(state?.installed)} onOpen={onOpenPage} />}
       <MacOSLogin />
-      {!browser && <button disabled={!state?.input || !image || transferring} onClick={() => void chooseFiles()}>Add attachment</button>}
-      {!browser && <input ref={picker} type="file" multiple hidden aria-label="Choose Claude attachments" onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ""; if (files.length) void receive({ files, kind: "paste" }, pickerTarget.current || undefined).catch(fileFailure); }} />}
-      {(!state?.running || error) && <button onClick={() => action("launch")} disabled={!state?.installed}>{state?.running ? "Reconnect app" : "Open app"}</button>}
-      {state?.installed && !state.screen && <button onClick={() => action("request-screen")}>Authorize window view</button>}
-      {state?.installed && !state.input && <button onClick={() => action("request-input")}>Authorize keyboard and mouse</button>}
+      {!browser && <button disabled={!state?.input || !image || transferring} onClick={() => void chooseFiles()}>添加附件</button>}
+      {!browser && <input ref={picker} type="file" multiple hidden aria-label="选择 Claude 附件" onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ""; if (files.length) void receive({ files, kind: "paste" }, pickerTarget.current || undefined).catch(fileFailure); }} />}
+      {(!state?.running || error) && <button onClick={() => action("launch")} disabled={!state?.installed}>{state?.running ? "重新连接应用" : "打开应用"}</button>}
+      {state?.installed && !state.screen && <button onClick={() => action("request-screen")}>授权窗口画面</button>}
+      {state?.installed && !state.input && <button onClick={() => action("request-input")}>授权键鼠</button>}
     </DesktopToolbar>
     {error && <p role="alert">{error}</p>}
     {fileError && <p role="alert">{fileError}</p>}
-    {state && !state.installed && <p>{appName} is not installed on this virtual Mac yet.</p>}
+    {state && !state.installed && <p>此虚拟 Mac 尚未安装 {appName}。</p>}
     {state?.running && !state.screen && <p>{messages.screen_recording_permission}</p>}
     {state?.running && state.screen && !state.input && <p>{messages.accessibility_permission}</p>}
     <div ref={pane} className="mac-claude-frame" style={{ "--desktop-zoom": zoom }}>
-      {image && <img ref={surface} key={image.geometry || `${image.pid}-${image.window}`} alt={appName + " guest window"} src={image.src} draggable={false}
+      {image && <img ref={surface} key={image.geometry || `${image.pid}-${image.window}`} alt={appName + " 客机窗口"} src={image.src} draggable={false}
         onLoad={e => {
           const img = e.currentTarget;
           const width = image.width || img.naturalWidth;
@@ -316,7 +316,7 @@ export function MacOSAppWindow({ browser = false, onOpenPage, visible, keyboard 
           matchWindowBackground(img, pane.current, backgroundSample);
           image.acknowledge?.();
         }}
-        onError={() => { frameConnection.current?.close(); frameConnection.current = null; frame.current = null; setImage(null); setError("The window view could not be decoded. Reconnect."); }}
+        onError={() => { frameConnection.current?.close(); frameConnection.current = null; frame.current = null; setImage(null); setError("窗口画面无法解码，请重新连接。"); }}
         />}
     </div>
   </section>;

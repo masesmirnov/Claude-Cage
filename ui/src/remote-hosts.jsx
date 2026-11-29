@@ -28,7 +28,7 @@ const identity = (context) =>
   `${context.mode}:${context.connection_id || "disconnected"}`;
 const occupied = (status) =>
   Boolean(status?.running || status?.busy || status?.live_terminals);
-const unknown = () => ({ known: false, message: "Local status unconfirmed" });
+const unknown = () => ({ known: false, message: "本机状态待确认" });
 const recentKey = "cage-recent-environment";
 function recent() {
   try {
@@ -45,12 +45,12 @@ function remember(value) {
   }
 }
 function localSummary(status) {
-  if (!status?.known) return "Local status unconfirmed";
-  if (status.busy) return "The local environment is handling an operation";
+  if (!status?.known) return "本机状态待确认";
+  if (status.busy) return "本机正在处理环境操作";
   if (status.live_terminals)
-    return `This computer has ${status.live_terminals} active ${status.live_terminals === 1 ? "terminal" : "terminals"}`;
-  if (status.running) return "The local environment is running";
-  return status.service_running ? "The local control service is running" : "The local environment is stopped";
+    return `本机有 ${status.live_terminals} 个活动终端`;
+  if (status.running) return "本机环境正在运行";
+  return status.service_running ? "本机控制服务已启动" : "本机环境已停止";
 }
 
 export function ClientRoot({ children }) {
@@ -64,7 +64,7 @@ export function ClientRoot({ children }) {
     const value = await api("/client/context");
     if (!mounted.current || query !== serial.current) return value;
     if (!["none", "local", "remote"].includes(value.mode))
-      throw new Error("The client did not return a valid working environment. Update Cage.");
+      throw new Error("客户端未返回有效的工作环境，请更新 Cage。");
     const next = identity(value);
     if (currentIdentity.current && currentIdentity.current !== next) {
       // Destroy callbacks, local files in flight and input handlers from the previous generation.
@@ -106,7 +106,7 @@ export function ClientRoot({ children }) {
       {error && (
         <div className="client-error error-message" role="alert">
           {error}
-          <button onClick={() => location.reload()}>Reconnect</button>
+          <button onClick={() => location.reload()}>重新连接</button>
         </div>
       )}
       {context ? (
@@ -117,7 +117,7 @@ export function ClientRoot({ children }) {
         !error && (
           <div className="client-loading">
             <LoaderCircle className="spin" size={18} />
-            Connecting to Cage…
+            正在连接 Cage…
           </div>
         )
       )}
@@ -171,13 +171,13 @@ function Environment({ context, refresh, children }) {
   const needsDeploy = connectionHostID === selected && connection?.error_code === "deployment_required";
   const phase = connection?.phase || "";
   const connectingLabel = phase.startsWith("cloud_upload_")
-    ? `Uploading the deployment package ${phase.slice("cloud_upload_".length)}%`
-    : { cloud_install: "Installing the cloud environment…", cloud_detect: "Checking the server…", cloud_start: "Starting the service…" }[phase] || "Verifying…";
+    ? `正在上传部署包 ${phase.slice("cloud_upload_".length)}%`
+    : { cloud_install: "正在安装云端环境…", cloud_detect: "正在检测服务器…", cloud_start: "正在启动服务…" }[phase] || "正在验证…";
   const hostName = remote
-    ? context.name || "Remote host"
+    ? context.name || "远程主机"
     : local
-      ? "Local environment"
-      : "Choose a working environment";
+      ? "本机环境"
+      : "选择工作环境";
   const route = () => ({ connection_id: context.connection_id || "" });
   const load = useCallback(async () => {
     const { hosts = [] } = await api("/client/hosts");
@@ -242,7 +242,7 @@ function Environment({ context, refresh, children }) {
       setLocalLocked(e.status === 423);
       setError(
         e.status === 423
-          ? "The local environment is locked. Go back to this computer and unlock it before stopping the local environment."
+          ? "本机环境已锁定。请先返回本机解锁，再停止本机环境。"
           : e.message,
       );
     } finally {
@@ -300,7 +300,7 @@ function Environment({ context, refresh, children }) {
         if (actual.known && !actual.service_running && !occupied(actual)) {
           setDecision(null);
           throw new Error(
-            "The local environment is stopped. The connection to the target was not completed. Reconnect the SSH host.",
+            "本机环境已停止。目标连接未完成，请重新连接 SSH 主机。",
           );
         }
       }
@@ -385,7 +385,7 @@ function Environment({ context, refresh, children }) {
   const trust = async () => {
     const saved = hosts.find((h) => h.id === connectionHostID);
     if (!saved || !connection.host_key)
-      throw new Error("The host configuration has changed. Reconnect.");
+      throw new Error("主机配置已变化，请重新连接。");
     const secret =
       password ||
       (secretForTrust.current?.id === saved.id
@@ -467,7 +467,7 @@ function Environment({ context, refresh, children }) {
         })
       }
     >
-      Back to this computer to unlock
+      返回本机解锁
     </button>
   );
   const access = { expanded: showHosts, open: openSidebar };
@@ -491,13 +491,13 @@ function Environment({ context, refresh, children }) {
         <strong>{ready ? hostName : "Cage"}</strong>
         {ready && (
           <span className="client-toolbar-hint">
-            {remote ? "SSH · Running in the cloud" : "Current working environment"}
+            {remote ? "SSH · 云端运行" : "当前工作环境"}
           </span>
         )}
         {ready && !showHosts && (
           <button className="ssh-fallback" onClick={openSidebar}>
             <Server size={15} />
-            SSH hosts
+            SSH 主机
           </button>
         )}
       </header>}
@@ -507,16 +507,16 @@ function Environment({ context, refresh, children }) {
           <div>
             <strong>
               {occupied(localStatus)
-                ? "This computer is also running"
+                ? "本机也在运行"
                 : localSummary(localStatus)}
             </strong>
             {occupied(localStatus) && (
               <span>
                 {localStatus.live_terminals
-                  ? `${localStatus.live_terminals} active ${localStatus.live_terminals === 1 ? "terminal" : "terminals"}`
+                  ? `${localStatus.live_terminals} 个活动终端`
                   : localStatus.busy
-                    ? "An operation is in progress"
-                    : "Using local resources"}
+                    ? "有操作正在进行"
+                    : "正在占用本机资源"}
               </span>
             )}
           </div>
@@ -528,7 +528,7 @@ function Environment({ context, refresh, children }) {
                 setStop(localStatus);
               }}
             >
-              Stop the local environment
+              停止本机环境
             </button>
           )}
         </div>
@@ -541,19 +541,19 @@ function Environment({ context, refresh, children }) {
         {showHosts && (
           <aside
             className="workspace-sidebar ssh-sidebar"
-            aria-label="SSH hosts"
+            aria-label="SSH 主机"
           >
             <div className="sidebar-top">
               <span className="sidebar-brand">
                 <Server size={18} />
-                SSH hosts
+                SSH 主机
               </span>
               {ready && (
                 <button
                   className="icon-button"
                   disabled={Boolean(busy) || verifying}
                   onClick={closeSidebar}
-                  aria-label="Back to the workbench sidebar"
+                  aria-label="返回工作台侧栏"
                 >
                   <ArrowLeft size={16} />
                 </button>
@@ -561,11 +561,11 @@ function Environment({ context, refresh, children }) {
             </div>
             <div className="ssh-sidebar-body">
               <div className="ssh-list-heading">
-                <span>Saved hosts</span>
+                <span>已保存的主机</span>
                 <button
                   className="icon-button"
-                  aria-label="Add remote host"
-                  title="Add remote host"
+                  aria-label="添加远程主机"
+                  title="添加远程主机"
                   disabled={Boolean(busy)}
                   onClick={() => setForm({ host: null })}
                 >
@@ -588,24 +588,24 @@ function Environment({ context, refresh, children }) {
                     </small>
                   </span>
                   {context.host_id === item.id && active && (
-                    <Check size={15} aria-label="Connected" />
+                    <Check size={15} aria-label="已连接" />
                   )}
                 </button>
               ))}
               {!hosts.length && (
                 <div className="ssh-empty">
-                  <p>No remote hosts yet</p>
+                  <p>还没有远程主机</p>
                   <button onClick={() => setForm({ host: null })}>
                     <Plus size={14} />
-                    Add host
+                    添加主机
                   </button>
                 </div>
               )}
               {host && (
-                <section className="ssh-host-actions" aria-label="Actions for the selected host">
+                <section className="ssh-host-actions" aria-label="所选主机操作">
                   {host.auth.kind === "key_file" && !hostConnected && (
                     <label>
-                      Key passphrase (if set)
+                      密钥口令（如果已设置）
                       <input
                         type="password"
                         autoComplete="off"
@@ -620,7 +620,7 @@ function Environment({ context, refresh, children }) {
                       disabled={Boolean(busy)}
                       onClick={() => act("disconnect", disconnect)}
                     >
-                      Disconnect
+                      断开连接
                     </button>
                   ) : (
                     !pinnedFailure && (
@@ -637,7 +637,7 @@ function Environment({ context, refresh, children }) {
                       >
                         {busy === "verify" || verifying
                           ? connectingLabel
-                          : needsDeploy ? "Deploy and connect" : "Connect to this host"}
+                          : needsDeploy ? "部署并连接" : "连接此主机"}
                       </button>
                     )
                   )}
@@ -652,7 +652,7 @@ function Environment({ context, refresh, children }) {
                         })
                       }
                     >
-                      Edit
+                      编辑
                     </button>
                     <button
                       disabled={Boolean(busy) || hostConnected || verifying}
@@ -664,18 +664,18 @@ function Environment({ context, refresh, children }) {
                         })
                       }
                     >
-                      Remove connection
+                      移除连接
                     </button>
                   </div>
                 </section>
               )}
               {!context.client_only && (!local || localLost) && (
                 <div className="ssh-local-action">
-                  {localButton("Enter the local workbench")}
+                  {localButton("进入本机工作台")}
                 </div>
               )}
               {!context.client_only && local && (
-                <p className="ssh-help">Switch workbenches once the cloud connection is ready.</p>
+                <p className="ssh-help">云端连接就绪后再切换工作台。</p>
               )}
               {error && !decision && !stop && !remove && (
                 <p className="error-message" role="alert">
@@ -686,11 +686,11 @@ function Environment({ context, refresh, children }) {
                 (!connectionHostID || connectionHostID === selected) && (
                   <div className="ssh-connection" role="alert">
                     <strong>
-                      {connection.message || "The connection failed. Try again."}
+                      {connection.message || "连接失败，请重试。"}
                     </strong>
                     {pinnedFailure && (
                       <>
-                        <p>Check the host fingerprint of "{host?.name}" with the server administrator.</p>
+                        <p>请与服务器管理员核对“{host?.name}”的主机指纹。</p>
                         <code>
                           {connection.host_key.algorithm}
                           <br />
@@ -702,7 +702,7 @@ function Environment({ context, refresh, children }) {
                           onClick={() => act("trust", trust)}
                         >
                           <ShieldCheck size={15} />
-                          I have checked the fingerprint and trust this host
+                          我已核对指纹，信任此主机
                         </button>
                       </>
                     )}
@@ -710,7 +710,7 @@ function Environment({ context, refresh, children }) {
                 )}
               {remote && !active && !connection?.message && (
                 <p className="ssh-help" role="status">
-                  The connection was closed. Reconnect and check your cloud tasks.
+                  连接已断开。请重新连接并核对云端任务。
                 </p>
               )}
               {gateway && candidate && !decision && (
@@ -719,14 +719,14 @@ function Environment({ context, refresh, children }) {
                     <button
                       onClick={() => act("verify", () => verified(candidate))}
                     >
-                      Continue connecting
+                      继续连接
                     </button>
                   )}
                   <button
                     disabled={decisionBusy}
                     onClick={() => cancel().catch((e) => setError(e.message))}
                   >
-                    Cancel this connection
+                    取消此次连接
                   </button>
                 </>
               )}
@@ -736,28 +736,28 @@ function Environment({ context, refresh, children }) {
         {ready ? (
           <div className="client-workbench">{children}</div>
         ) : defaultLocal && !error && candidate?.connection?.state !== "failed" && !expanded ? (
-          <div className="client-loading" role="status">Opening the Cage workbench…</div>
+          <div className="client-loading" role="status">正在打开 Cage 工作台…</div>
         ) : (
           <main className="environment-picker">
             <div>
               <img className="environment-logo" src={logo} alt="" />
               <h1>
                 {localLost
-                  ? "Reconnect the local workbench"
+                  ? "重新连接本机工作台"
                   : remote && !active
-                    ? "Reconnect the SSH host"
-                    : defaultLocal ? "The local workbench connection was not completed" : "Connect to an SSH host"}
+                    ? "重新连接 SSH 主机"
+                    : defaultLocal ? "本机工作台连接未完成" : "连接 SSH 主机"}
               </h1>
               <p>
                 {context.client_only
-                  ? "Connect to a server over SSH; the first connection can deploy Cage automatically. Projects, apps and the network are managed by the server."
-                  : "This computer and SSH hosts share one workbench. Projects, apps and the network are managed by the selected environment."}
+                  ? "通过 SSH 连接服务器，首次连接可自动部署 Cage。项目、应用和网络由服务器管理。"
+                  : "本机和 SSH 主机使用同一个工作台。项目、应用和网络由选中的环境管理。"}
               </p>
               {!context.client_only &&
                 localStatus?.known &&
                 localStatus.available === false &&
                 !localStatus.service_running && (
-                  <p>The local runtime components are unavailable. You can connect to a server over SSH.</p>
+                  <p>本机运行组件不可用，可通过 SSH 连接服务器。</p>
                 )}
               {!showHosts && error && (
                 <p className="error-message" role="alert">
@@ -767,27 +767,27 @@ function Environment({ context, refresh, children }) {
               <div className="environment-actions">
                 {!context.client_only &&
                   (!showHosts || localLost) &&
-                  localButton("Reconnect this computer")}
+                  localButton("重新连接本机")}
                 {!showHosts && (
                   <button disabled={Boolean(busy)} onClick={openSidebar}>
                     <Server size={16} />
-                    Connect to an SSH host
+                    连接 SSH 主机
                   </button>
                 )}
               </div>
               {!showHosts && hosts.length > 0 && (
                 <div className="environment-recent">
-                  <h2>Saved hosts</h2>
+                  <h2>已保存的主机</h2>
                   {hosts.map((item) => (
                     <button key={item.id} onClick={() => choose(item)}>
                       <Server size={15} />
                       {item.name}
-                      {recent() === item.id && <small>Last used</small>}
+                      {recent() === item.id && <small>上次使用</small>}
                     </button>
                   ))}
                 </div>
               )}
-              {busy === "local" && <p role="status">Connecting to the local workbench…</p>}
+              {busy === "local" && <p role="status">正在连接本机工作台…</p>}
               {!showHosts && candidate?.connection?.state === "failed" && (
                 <p role="alert" className="error-message">
                   {candidate.connection.message}
@@ -812,12 +812,12 @@ function Environment({ context, refresh, children }) {
       )}
       {remove && (
         <Modal
-          title="Remove SSH host"
+          title="移除 SSH 主机"
           onClose={busy ? undefined : () => setRemove(null)}
           footer={
             <>
               <button disabled={Boolean(busy)} onClick={() => setRemove(null)}>
-                Cancel
+                取消
               </button>
               <button
                 className="primary"
@@ -835,25 +835,25 @@ function Environment({ context, refresh, children }) {
                   })
                 }
               >
-                Confirm removal
+                确认移除
               </button>
             </>
           }
         >
           <div className="ssh-dialog-body">
-            <p>Remove the local connection settings for "{remove.name}"? Cloud files and tasks are kept.</p>
+            <p>移除“{remove.name}”的本机连接配置？云端文件和任务会保留。</p>
             {error && <p role="alert">{error}</p>}
           </div>
         </Modal>
       )}
       {decision && (
         <Modal
-          title="Switch to an SSH host"
+          title="切换到 SSH 主机"
           onClose={decisionBusy ? undefined : cancelDecision}
           footer={
             <>
               <button disabled={decisionBusy} onClick={cancelDecision}>
-                Cancel
+                取消
               </button>
               <button
                 disabled={decisionBusy}
@@ -863,7 +863,7 @@ function Environment({ context, refresh, children }) {
                   )
                 }
               >
-                Keep the local environment running
+                保留本机运行
               </button>
               <button
                 className="primary"
@@ -878,28 +878,28 @@ function Environment({ context, refresh, children }) {
                   )
                 }
               >
-                Stop the local environment and connect
+                停止本机并连接
               </button>
             </>
           }
         >
           <div className="ssh-dialog-body">
             <p>
-              <Check size={16} /> Verified the SSH and Cage services on{" "}
+              <Check size={16} /> 已验证{" "}
               {hosts.find(
                 (h) =>
                   h.id ===
                   (decision.pending.connection?.host_id ||
                     decision.pending.host_id),
-              )?.name || "the target host"}
-              .
+              )?.name || "目标主机"}{" "}
+              的 SSH 与 Cage 服务。
             </p>
             <p>
-              <strong>{localSummary(decision.status)}.</strong>{" "}
-              Stopping the local environment ends terminal tasks and frees resources, so unsaved content may be lost. If you keep it running, you can stop it later from the cloud workbench.
+              <strong>{localSummary(decision.status)}。</strong>{" "}
+              停止本机会结束终端任务并释放资源，未保存的内容可能丢失。选择保留后可以在云端工作台稍后停止。
             </p>
             {busy === "commit" && (
-              <p role="status">Confirming the environment switch. Please wait…</p>
+              <p role="status">正在确认环境切换，请稍候…</p>
             )}
             {error && (
               <p role="alert" className="error-message">
@@ -912,12 +912,12 @@ function Environment({ context, refresh, children }) {
       )}
       {stop && (
         <Modal
-          title="Stop the local environment?"
+          title="停止本机环境？"
           onClose={busy ? undefined : () => setStop(null)}
           footer={
             <>
               <button disabled={Boolean(busy)} onClick={() => setStop(null)}>
-                Cancel
+                取消
               </button>
               <button
                 className="primary"
@@ -933,7 +933,7 @@ function Environment({ context, refresh, children }) {
                   })
                 }
               >
-                Confirm stopping the local environment
+                确认停止本机
               </button>
             </>
           }
@@ -941,9 +941,9 @@ function Environment({ context, refresh, children }) {
           <div className="ssh-dialog-body">
             <p>
               {localSummary(stop)}
-              . Stopping ends local terminal tasks and frees resources, so unsaved content may be lost. Cloud tasks keep running.
+              。停止将结束本机终端任务并释放资源，未保存的内容可能丢失。云端任务继续运行。
             </p>
-            {busy === "stop" && <p role="status">Stopping the local environment…</p>}
+            {busy === "stop" && <p role="status">正在停止本机环境…</p>}
             {error && (
               <p role="alert" className="error-message">
                 {error}

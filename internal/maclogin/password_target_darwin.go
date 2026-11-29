@@ -26,7 +26,7 @@ type passwordProbe struct {
 func (s *loginSession) openPasswordProbe() (*passwordProbe, error) {
 	bound, err := guestos.LoadMacOSProfile(s.profile)
 	if err != nil || bound == nil || bound.SetupID == "" {
-		return nil, errors.New("The first-time setup identity has changed. Reopen the authorization screen.")
+		return nil, errors.New("首次设置身份已变化，请重新打开授权画面")
 	}
 	administrator, err := guestos.MacOSProvisionUser(s.profile)
 	if err != nil {
@@ -73,10 +73,10 @@ func (probe *passwordProbe) target() (passwordTarget, error) {
 		return target, err
 	}
 	if !probe.scanner.Scan() {
-		return target, errors.New("Could not confirm the system authorization window. Reopen the authorization screen.")
+		return target, errors.New("无法确认系统授权窗口，请重新打开授权画面")
 	}
 	if json.Unmarshal(probe.scanner.Bytes(), &target) != nil || !target.valid(probe.user) {
-		return target, errors.New("Open the Apple system authorization window, then select the password field to fill in.")
+		return target, errors.New("请打开 Apple 系统授权窗口，再选中需要填写的密码框")
 	}
 	return target, nil
 }
@@ -99,7 +99,7 @@ func (s *loginSession) fillSetupPassword(password string) error {
 	s.passwordSelection = passwordSelection{}
 	sequence, valid := passwordKeys(password)
 	if !s.setup || !valid {
-		return errors.New("The first-time setup credentials are unavailable. Reopen the authorization screen.")
+		return errors.New("首次设置凭据不可用，请重新打开授权画面")
 	}
 	probe, err := s.openPasswordProbe()
 	if err != nil {
@@ -111,10 +111,10 @@ func (s *loginSession) fillSetupPassword(password string) error {
 		return err
 	}
 	if !selection.permits(target, probe.user, time.Now()) {
-		return errors.New("Select the password field of the system authorization window first, then click to fill in the authorization password.")
+		return errors.New("请先点选系统授权窗口的密码框，再点击填写授权密码")
 	}
 	if !target.Accessibility && !s.surface.Click(selection.X, selection.Y) {
-		return errors.New("The selected password field has changed. Select it again.")
+		return errors.New("所选密码框已变化，请重新点选")
 	}
 	geometry := target.geometry()
 	check := func() error {
@@ -123,7 +123,7 @@ func (s *loginSession) fillSetupPassword(password string) error {
 			return err
 		}
 		if current.geometry() != geometry || !selection.permits(current, probe.user, time.Now()) {
-			return errors.New("The system authorization window or password field has changed. Filling stopped. Select it again.")
+			return errors.New("系统授权窗口或密码框已变化，填写已停止，请重新选择")
 		}
 		return nil
 	}
@@ -131,14 +131,14 @@ func (s *loginSession) fillSetupPassword(password string) error {
 		return err
 	}
 	if !s.surface.SelectAll() {
-		return errors.New("The system password field is not ready yet. Try again.")
+		return errors.New("系统密码框尚未准备好，请重试")
 	}
 	for _, key := range sequence {
 		if err = check(); err != nil {
 			return err
 		}
 		if !s.surface.Key(key.code, key.shift) {
-			return errors.New("The authorization password could not be filled in. Select the password field again and try again.")
+			return errors.New("授权密码未能填写，请重新选择密码框后重试")
 		}
 	}
 	return nil

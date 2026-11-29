@@ -146,7 +146,7 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
         closeSession(r.session, endpoint, maintenance);
         return;
       }
-      if (!r.session) { setRecovery(r.recovery || ""); throw new Error(r.error || "The guest sign-in screen cannot be opened right now."); }
+      if (!r.session) { setRecovery(r.recovery || ""); throw new Error(r.error || "暂时无法打开客机登录界面"); }
       setAdministrator(r.administrator || "");
       next.session = r.session;
       setSession(r.session);
@@ -224,7 +224,7 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
         if (r.closed) { setRecovery(r.recovery || ""); end(r.error || ""); onSessionClosed?.(); return; }
         if (r.image) {
           if (maintenance && (!r.geometry || !Array.isArray(r.region) || r.region.length !== 4 || !r.region.every(Number.isInteger)))
-            throw new Error("The guest maintenance view has no window position. Update the components and try again.");
+            throw new Error("客机维护画面缺少窗口定位，请更新组件后重试");
           setFrameTarget(maintenance ? { geometry: r.geometry, region: r.region } : null);
           setFrame(`data:${r.mime === "image/jpeg" ? "image/jpeg" : "image/png"};base64,${r.image}`);
           setFrameError("");
@@ -243,7 +243,7 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
     const owner = lease.current;
     if (!owner?.session) return;
     const geometry = shown.current.geometry;
-    if (maintenance && !geometry) { setMessage("Wait for the authorization window view before continuing."); return; }
+    if (maintenance && !geometry) { setMessage("请等待授权窗口画面后再操作"); return; }
     chain.current = chain.current.then(async () => {
       if (lease.current !== owner) return;
       const r = await api(endpoint, { action, session: owner.session, ...scope, ...(maintenance ? { geometry } : {}), ...data });
@@ -305,12 +305,12 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
 
   return <>
     <button type="button" ref={opener} disabled={disabled || opened || opening} onClick={open}
-      title={!initialSetup && !maintenance ? "Only for signing in to or unlocking the guest; once signed in, use the workbench apps directly." : undefined}>{opening ? "Connecting to the guest view…" : label || (initialSetup ? installRecovery ? "Open recovery screen" : "Open guest System Settings" : maintenance ? "Open guest authorization settings" : "View guest sign-in screen")}</button>
+      title={!initialSetup && !maintenance ? "仅用于客机登录或解锁，已登录后请直接使用工作台应用。" : undefined}>{opening ? "正在连接客机画面…" : label || (initialSetup ? installRecovery ? "打开恢复画面" : "打开客机系统设置" : maintenance ? "打开客机授权设置" : "查看客机登录界面")}</button>
     {!opened && message && <span role="status">{message}</span>}
     {!opened && ["environment-update", "environment-restart"].includes(recovery) && onSettings &&
-      <button type="button" onClick={onSettings}>{installRecovery ? "View logs and diagnostics" : recovery === "environment-update" ? "View environment components" : "Open environment settings"}</button>}
+      <button type="button" onClick={onSettings}>{installRecovery ? "查看日志与诊断" : recovery === "environment-update" ? "查看环境组件" : "打开环境设置"}</button>}
     {opened && createPortal(
-      <div className="mac-login-fullscreen" data-mode={initialSetup ? "setup" : maintenance ? "maintenance" : "login"} role="dialog" aria-modal="true" aria-label={initialSetup ? installRecovery ? "Restore the virtual Mac installation" : "First setup of the virtual Mac" : maintenance ? "Restore guest system permissions" : "Sign in to the virtual Mac"}
+      <div className="mac-login-fullscreen" data-mode={initialSetup ? "setup" : maintenance ? "maintenance" : "login"} role="dialog" aria-modal="true" aria-label={initialSetup ? installRecovery ? "恢复安装虚拟 Mac" : "首次设置虚拟 Mac" : maintenance ? "恢复客机系统权限" : "登录虚拟 Mac"}
         onKeyDownCapture={(e) => {
           if (e.key === "F6") {
             e.preventDefault();
@@ -325,15 +325,15 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
         }}>
         <div className="mac-login-panel">
         <header className="mac-login-heading">
-          <h2>{initialSetup ? installRecovery ? "Install recovery screen" : "System Settings of the virtual Mac" : maintenance ? "Restore guest system permissions" : "Sign in to the macOS guest"}</h2>
-          <p>{initialSetup ? installRecovery ? "First sign in to the regular guest account created during installation, then finish the installer authorization following the hints below; Cage checks automatically. You can go back to the recovery instructions at any time." : "Finish the current authorization following the hints below; Cage checks automatically. You can go back to the setup instructions at any time to continue." : maintenance ? "Finish the authorization in the current System Settings window. Switching to another guest app or locking ends the view." : "Enter the guest account password and press Return to sign in."}</p>
+          <h2>{initialSetup ? installRecovery ? "恢复安装画面" : "虚拟 Mac 的系统设置" : maintenance ? "恢复客机系统权限" : "登录 macOS 客机"}</h2>
+          <p>{initialSetup ? installRecovery ? "先登录安装时创建的客机普通账户，再按下方提示完成安装器授权，Cage 会自动检查。可以随时返回恢复指引。" : "按下方提示完成当前授权，Cage 会自动检查。可以随时返回设置指引继续处理。" : maintenance ? "在当前系统设置窗口中完成授权。切换到其他客机应用或锁定后，画面会结束。" : "输入客机账户密码，按回车登录。"}</p>
         </header>
-        <div className="mac-login-tools" role="toolbar" aria-label="View tools">
-          <button ref={back} onClick={() => end()}><ArrowLeft size={16} aria-hidden="true" />{initialSetup ? installRecovery ? "Back to recovery instructions" : "Back to setup instructions" : "Back to the workbench"}</button>
-          <button aria-pressed={!zoomed} onClick={() => changeZoom(false)}><Maximize size={16} aria-hidden="true" />{initialSetup || maintenance ? "Fit" : "Full view"}</button>
-          <button aria-pressed={zoomed} onClick={() => changeZoom(true)}><ZoomIn size={16} aria-hidden="true" />{initialSetup || maintenance ? "Zoom in" : "Sign-in area"}</button>
+        <div className="mac-login-tools" role="toolbar" aria-label="画面工具">
+          <button ref={back} onClick={() => end()}><ArrowLeft size={16} aria-hidden="true" />{initialSetup ? installRecovery ? "返回恢复指引" : "返回设置指引" : "返回工作台"}</button>
+          <button aria-pressed={!zoomed} onClick={() => changeZoom(false)}><Maximize size={16} aria-hidden="true" />{initialSetup || maintenance ? "适配" : "完整画面"}</button>
+          <button aria-pressed={zoomed} onClick={() => changeZoom(true)}><ZoomIn size={16} aria-hidden="true" />{initialSetup || maintenance ? "放大" : "登录区域"}</button>
           {initialSetup && setupActions}
-          {initialSetup && managedCredential && <button disabled={!session} onClick={() => enqueue("fill-password",{})}>Fill in authorization password</button>}
+          {initialSetup && managedCredential && <button disabled={!session} onClick={() => enqueue("fill-password",{})}>填写授权密码</button>}
           {!maintenance && (!initialSetup || managedCredential) && <button onClick={async () => {
             const owner = lease.current;
             try {
@@ -342,22 +342,22 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
               setAuthorizationPassword(result.password); setMessage("");
             }
             catch (e) { if (lease.current === owner) setMessage(e.message); }
-          }}>{initialSetup ? "Show authorization password" : "Show guest password"}</button>}
-          {authorizationPassword && <span className="mac-login-password">{authorizationPassword}<button onClick={() => setAuthorizationPassword("")}>Hide</button></span>}
+          }}>{initialSetup ? "查看授权密码" : "查看客机密码"}</button>}
+          {authorizationPassword && <span className="mac-login-password">{authorizationPassword}<button onClick={() => setAuthorizationPassword("")}>隐藏</button></span>}
         </div>
         {maintenance && <div className="mac-setup-hint">
-          {maintenance === "projects" && <p>Cage opens the File System Extensions panel directly. Turn on both the macFUSE and macFUSE (local) switches, and Cage checks automatically and reconnects the project.</p>}
-          {maintenance === "sharing" && <p>Cage opens "System Settings → General → Sharing". Turn on "Screen Sharing" and allow the current regular guest user. This setting can only be opened while the guest internet is off. After macOS 26 enables it only from the command line, you still need to turn it on once by hand here, or connecting may say "Screen Sharing is not allowed on localhost".</p>}
-          {administrator && <p>When the system asks for an administrator, enter {administrator} as the username. After selecting the password field in the system authorization window, click "Fill in administrator password", then confirm the authorization yourself.</p>}
-          {administrator && <button type="button" onClick={() => enqueue("fill-password", {})}>Fill in administrator password</button>}
+          {maintenance === "projects" && <p>Cage 会直接打开「文件系统扩展」面板。打开 macFUSE 和 macFUSE (local) 两个开关，Cage 会自动检查并重新连接项目。</p>}
+          {maintenance === "sharing" && <p>Cage 会打开「系统设置 → 通用 → 共享」。请打开「屏幕共享」，并允许当前普通客机用户访问。仅在客机外网关闭时可以打开此设置。macOS 26 仅命令行启用后，仍需在此再手动打开一次，否则连接可能提示「屏幕共享在 localhost 上不被允许」。</p>}
+          {administrator && <p>系统要求管理员时，用户名填写 {administrator}。选中系统授权窗口的密码框后，点击「填写管理员密码」，再由你确认授权。</p>}
+          {administrator && <button type="button" onClick={() => enqueue("fill-password", {})}>填写管理员密码</button>}
         </div>}
         {initialSetup && setupHint && <div className="mac-setup-hint">
           <p>{setupHint}</p>
-          <p role={setupError ? "alert" : "status"}>{setupStatus} {installRecovery ? "Click \"Back to recovery instructions\" to return to the instructions for continuing the installation." : "To see the full steps or enter the workbench, click \"Back to setup instructions\"."}</p>
+          <p role={setupError ? "alert" : "status"}>{setupStatus} {installRecovery ? "点击「返回恢复指引」可回到继续安装的指引。" : "查看完整步骤或进入工作台时，点击「返回设置指引」。"}</p>
         </div>}
         <input ref={keyboard} className="mac-login-keyboard" type="text" autoComplete="off" autoCapitalize="none"
           autoCorrect="off" spellCheck={false}
-          aria-label="Guest sign-in keyboard. Press F6 to switch the toolbar, and Shift plus Escape to return to the workbench."
+          aria-label="客机登录键盘。按 F6 切换工具栏，按 Shift 加 Escape 返回工作台。"
           onKeyDown={guestKey}
           onBeforeInput={(e) => e.preventDefault()}
           onInput={(e) => { e.currentTarget.value = ""; }}
@@ -365,7 +365,7 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
             e.preventDefault();
             const text = e.clipboardData.getData("text/plain");
             if (text.length > 256 || [...text].some((c) => !charKeys[c])) {
-              setMessage("Type this password on the keyboard.");
+              setMessage("请用键盘输入该密码。");
               return;
             }
             for (const c of text) {
@@ -397,7 +397,7 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
           {frame && <div className="mac-login-canvas" style={{
             width: Math.max(size.width, imageWidth), height: Math.max(size.height, imageHeight),
           }}>
-            <img ref={imageRef} key={maintenance ? frameTarget?.geometry : undefined} alt={initialSetup ? installRecovery ? "Apple guest install recovery screen" : "Apple guest first system setup" : maintenance ? "Guest System Settings or authorization window" : "Apple guest sign-in screen"} draggable={false} src={frame}
+            <img ref={imageRef} key={maintenance ? frameTarget?.geometry : undefined} alt={initialSetup ? installRecovery ? "Apple 客机恢复安装画面" : "Apple 客机首次系统设置" : maintenance ? "客机系统设置或授权窗口" : "Apple 客机登录屏幕"} draggable={false} src={frame}
               style={{ width: imageWidth, height: imageHeight }}
               onLoad={(e) => {
                 if (e.currentTarget.naturalHeight) setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight);
@@ -406,9 +406,9 @@ export function MacOSLogin({ disabled, initialSetup = false, installRecovery = f
           </div>}
         </div>
         {(visibleMessage || !frame) && <p className="mac-login-status" role={visibleMessage ? "alert" : "status"}>
-          {visibleMessage || (initialSetup ? installRecovery ? "Reading the install recovery screen…" : "Reading the guest first setup screen…" : maintenance ? "Confirming the system authorization window…" : "Confirming the guest sign-in screen…")}
+          {visibleMessage || (initialSetup ? installRecovery ? "正在读取恢复安装画面…" : "正在读取客机首次设置画面…" : maintenance ? "正在确认系统授权窗口…" : "正在确认客机登录画面…")}
         </p>}
-        {!initialSetup && !maintenance && <p className="mac-login-help">Drag the view to see other accounts or prompts</p>}
+        {!initialSetup && !maintenance && <p className="mac-login-help">拖动画面可查看其他账户或提示</p>}
         </div>
       </div>, document.body)}
   </>;

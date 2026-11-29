@@ -51,32 +51,32 @@ func WindowsCloneCleanupPending(profile string) (bool, error) {
 
 func (i Installation) Validate() error {
 	if i.Version != 1 || i.ID == uuid.Nil || (i.System != MacOS && i.System != Windows11 && !hostimage.IsLinux(i.System)) {
-		return errors.New("Invalid guest installation record.")
+		return errors.New("客户机安装记录无效")
 	}
 	if i.SourceKind != "" && (i.SourceKind != LinuxImageSource || i.System != Ubuntu2204 || i.Source.Host.System != i.System) {
-		return errors.New("Invalid guest image selection method.")
+		return errors.New("客户机镜像选择方式无效")
 	}
 	if i.Media != "" && (!filepath.IsAbs(i.Media) || strings.ContainsAny(i.Media, "\r\n\x00") || filepath.Clean(i.Media) != i.Media) {
-		return errors.New("Choose a local installation image.")
+		return errors.New("请选择本机的安装镜像")
 	}
 	if i.Source.Host.System != "" {
 		if i.System != i.Source.Host.System || (i.System == Windows11 && !i.EditorTerms) {
-			return errors.New("The local system installation selection is invalid. Check again.")
+			return errors.New("本机系统安装选择无效，请重新检查")
 		}
 		if i.Media != "" && i.Media != i.Source.Path {
-			return errors.New("The installation media does not match the selected local system source.")
+			return errors.New("安装介质与已选择的本机系统来源不一致")
 		}
 		return i.Source.Validate()
 	}
 	if hostimage.IsLinux(i.System) {
-		return errors.New("The Linux local system installation source is missing.")
+		return errors.New("缺少 Linux 本机系统安装来源")
 	}
 	if i.System == MacOS {
 		if i.SHA256 != "" || (i.Media != "" && !strings.EqualFold(filepath.Ext(i.Media), ".ipsw")) {
-			return errors.New("Choose an Apple .ipsw recovery image.")
+			return errors.New("请选择 Apple 的 .ipsw 恢复镜像")
 		}
 	} else if hash, err := hex.DecodeString(i.SHA256); i.Media == "" || !i.EditorTerms || err != nil || len(hash) != 32 || !strings.EqualFold(filepath.Ext(i.Media), ".iso") {
-		return errors.New("Choose a Windows 11 x64 ISO and enter the full SHA-256 of this image.")
+		return errors.New("请选择 Windows 11 x64 ISO，并填写这份镜像的完整 SHA-256")
 	}
 	return nil
 }
@@ -91,7 +91,7 @@ func LoadInstallation(profile string) (*Installation, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > 32<<10 {
-		return nil, errors.New("The guest installation record could not be read.")
+		return nil, errors.New("客户机安装记录无法读取")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -101,7 +101,7 @@ func LoadInstallation(profile string) (*Installation, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&i) != nil || decoder.Decode(new(any)) != io.EOF {
-		return nil, errors.New("Invalid guest installation record format.")
+		return nil, errors.New("客户机安装记录格式无效")
 	}
 	if err := i.Validate(); err != nil {
 		return nil, err
@@ -115,11 +115,11 @@ func LoadInstallation(profile string) (*Installation, error) {
 		info, err := os.Lstat(mediaPath)
 		if err == nil {
 			if !info.Mode().IsRegular() || info.Size() > 32<<10 {
-				return nil, errors.New("Invalid verified installation material record.")
+				return nil, errors.New("已校验的安装材料记录无效")
 			}
 			data, readErr := os.ReadFile(mediaPath)
 			if readErr != nil || json.Unmarshal(data, &ready) != nil || ready.ID != i.ID {
-				return nil, errors.New("Could not read the verified installation material.")
+				return nil, errors.New("无法读取已校验的安装材料")
 			}
 			if err := matchPreparedMedia(i.Source, ready.Source); err != nil {
 				return nil, err
@@ -143,7 +143,7 @@ func SaveInstallation(profile string, i Installation) error {
 		if *current == i {
 			return nil
 		}
-		return errors.New("Another installation selection already exists. Continue the original installation.")
+		return errors.New("已有其他安装选择，请继续原安装")
 	}
 	data, err := json.Marshal(i)
 	if err != nil {
@@ -160,7 +160,7 @@ func matchPreparedMedia(chosen, ready hostimage.Plan) error {
 		ready.Format != chosen.Format || ready.URL != chosen.URL || (chosen.Digest != "" && ready.Digest != chosen.Digest) ||
 		(chosen.Bytes != 0 && ready.Bytes != chosen.Bytes) || (chosen.Path != "" && ready.Path != chosen.Path) ||
 		(chosen.Modified != 0 && ready.Modified != chosen.Modified) {
-		return errors.New("The verified system files do not match the original installation selection.")
+		return errors.New("已校验的系统材料与原安装选择不一致")
 	}
 	return nil
 }
@@ -173,7 +173,7 @@ func RecordPreparedMedia(profile string, id uuid.UUID, ready hostimage.Plan) err
 		return err
 	}
 	if current == nil || current.ID != id {
-		return errors.New("The installation selection has changed.")
+		return errors.New("安装选择已变化")
 	}
 	if err := matchPreparedMedia(current.Source, ready); err != nil {
 		return err
@@ -194,7 +194,7 @@ func FinishLinuxInstallation(profile string, id uuid.UUID) error {
 		return err
 	}
 	if installed == nil || installed.ID != id || !hostimage.IsLinux(installed.System) {
-		return errors.New("The Linux installation record has changed.")
+		return errors.New("Linux 安装记录已变化")
 	}
 	// Keep recovery information until the persistent image choice can be read.
 	system, err := hostimage.LinuxSystem(filepath.Join(profile, "state"))
@@ -202,7 +202,7 @@ func FinishLinuxInstallation(profile string, id uuid.UUID) error {
 		return err
 	}
 	if system != installed.System {
-		return errors.New("The Linux installation has not saved the selected system yet. The installation record was kept so you can continue.")
+		return errors.New("Linux 安装尚未保存所选系统，保留安装记录以便继续")
 	}
 	return os.Remove(filepath.Join(profile, installRecord))
 }
@@ -231,14 +231,14 @@ func ClearUnstartedInstallation(profile string, id uuid.UUID) error {
 		return err
 	}
 	if pending == nil || pending.ID != id {
-		return errors.New("The guest installation selection has changed.")
+		return errors.New("客户机安装选择已改变")
 	}
 	canClear, err := UnstartedInstallation(profile, *pending)
 	if err != nil {
 		return err
 	}
 	if !canClear {
-		return errors.New("Guest creation has already started. Continue the original installation.")
+		return errors.New("已开始创建客户机，请继续原安装")
 	}
 	if hostimage.IsLinux(pending.System) {
 		if err := hostimage.ClearLinuxTemplate(filepath.Join(profile, "state"), pending.Source); err != nil {

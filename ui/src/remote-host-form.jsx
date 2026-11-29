@@ -46,7 +46,7 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
   }
   return (
     <Modal
-      title={form.id ? "Edit remote host" : "Add remote host"}
+      title={form.id ? "编辑远程主机" : "添加远程主机"}
       onClose={busy ? undefined : onClose}
     >
       <form className="remote-host-form" onSubmit={save}>
@@ -57,29 +57,29 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
         )}
         <fieldset disabled={busy}>
           <label>
-            Host name
+            主机名称
             <input
               required
               value={form.name}
               onChange={(event) => update("name", event.target.value)}
-              placeholder="For example: Tokyo dev machine"
+              placeholder="例如：东京开发机"
               maxLength={200}
             />
           </label>
           <div className="remote-form-row">
             <label>
-              Server address
+              服务器地址
               <input
                 required
                 value={form.host}
                 onChange={(event) => update("host", event.target.value)}
-                placeholder="IP address or domain"
+                placeholder="IP 地址或域名"
                 autoComplete="off"
                 spellCheck="false"
               />
             </label>
             <label className="remote-port">
-              SSH port
+              SSH 端口
               <input
                 required
                 type="number"
@@ -91,19 +91,19 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
             </label>
           </div>
           <label>
-            Remote system
+            远程系统
             <InlineSelect
               inline
-              aria-label="Remote system"
+              aria-label="远程系统"
               value={form.platform || "linux"}
               onValueChange={(value) => update("platform", value)}
             >
               <option value="linux">Linux</option>
-              <option value="windows">Windows (deployed service)</option>
+              <option value="windows">Windows（已部署服务）</option>
             </InlineSelect>
           </label>
           <label>
-            SSH username
+            SSH 用户名
             <input
               required
               value={form.user}
@@ -114,9 +114,9 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
             />
           </label>
           <label>
-            SSH sign-in method
+            SSH 登录方式
             <InlineSelect
-              aria-label="SSH sign-in method"
+              aria-label="SSH 登录方式"
               value={form.auth.kind}
               onValueChange={(kind) =>
                 update("auth", {
@@ -126,15 +126,15 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
                 })
               }
             >
-              <option value="key_file">Local key file</option>
-              <option value="agent">Local SSH agent</option>
+              <option value="key_file">本机密钥文件</option>
+              <option value="agent">本机 SSH agent</option>
             </InlineSelect>
           </label>
           {form.auth.kind === "key_file" && (
             <label>
-              Local private key file
+              本机私钥文件
               <input
-                aria-label="Local private key file"
+                aria-label="本机私钥文件"
                 required
                 value={form.auth.identity_file}
                 onChange={(event) =>
@@ -145,48 +145,48 @@ export function HostForm({ initial, platform, onSaved, onClose }) {
                 }
                 placeholder={
                   platform === "windows"
-                    ? "C:\\Users\\your-name\\.ssh\\id_ed25519"
-                    : "/Users/your-name/.ssh/id_ed25519"
+                    ? "C:\\Users\\你的名字\\.ssh\\id_ed25519"
+                    : "/Users/你的名字/.ssh/id_ed25519"
                 }
                 autoComplete="off"
                 spellCheck="false"
               />
-              <small>Enter an absolute path. The key stays on this computer and is not uploaded to the cloud.</small>
+              <small>填写绝对路径。密钥留在本机，不上传到云端。</small>
             </label>
           )}
           <details>
-            <summary>Cloud install paths</summary>
+            <summary>云端安装路径</summary>
             <div className="remote-advanced">
               <label>
-                Cage program path
+                Cage 程序路径
                 <input
                   value={form.executable || ""}
                   onChange={(event) => update("executable", event.target.value)}
                   placeholder="cage"
                   spellCheck="false"
                 />
-                <small>Defaults to cage; you can also enter the absolute path of the cloud program.</small>
+                <small>默认使用 cage，也可填写云端程序的绝对路径。</small>
               </label>
               <label>
-                Cage config file
+                Cage 配置文件
                 <input
                   value={form.config_path || ""}
                   onChange={(event) =>
                     update("config_path", event.target.value)
                   }
-                  placeholder={form.platform === "windows" ? "For example C:\\ProgramData\\Cage Remote\\config.json" : "Uses ~/.claude-cage/config.json of the cloud account by default"}
+                  placeholder={form.platform === "windows" ? "例如 C:\\ProgramData\\Cage Remote\\config.json" : "默认使用云端账户的 ~/.claude-cage/config.json"}
                   spellCheck="false"
                 />
-                <small>For a custom path, enter the absolute cloud path.</small>
+                <small>自定义时填写云端绝对路径。</small>
               </label>
             </div>
           </details>
           <div className="remote-button-row">
             <button className="primary" type="submit">
-              Save host
+              保存主机
             </button>
             <button type="button" onClick={onClose}>
-              Cancel
+              取消
             </button>
           </div>
         </fieldset>

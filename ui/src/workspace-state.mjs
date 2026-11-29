@@ -34,21 +34,21 @@ export function projectGroups(status) {
 
 export function projectName(path, groups = []) {
   if (clientMount.test(path)) {
-    try { return sessionStorage.getItem(path) || "Local shared project"; }
-    catch { return "Local shared project"; }
+    try { return sessionStorage.getItem(path) || "本机共享项目"; }
+    catch { return "本机共享项目"; }
   }
   const group = groups.find(item => item.workspace === path || item.folders.includes(path));
   if (group?.name) return group.name;
-  return folderName(path) || "New project";
+  return folderName(path) || "新项目";
 }
 
 export function tabName(tab, saved, project) {
-  return (tab.incognito ? "Incognito · " : "") + (
+  return (tab.incognito ? "无痕 · " : "") + (
     saved[tab.id]?.title ||
     (tab.kind === "editor"
-      ? `File · ${tab.workspace ? projectName(tab.workspace) : project}`
+      ? `文件 · ${tab.workspace ? projectName(tab.workspace) : project}`
       : tab.title) ||
-    "New tab"
+    "新标签页"
   );
 }
 

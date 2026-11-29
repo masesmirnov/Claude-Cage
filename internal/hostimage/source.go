@@ -68,45 +68,45 @@ func (p Plan) Key() string {
 
 func (p Plan) Validate() error {
 	if p.Host.Arch != "arm64" && p.Host.Arch != "amd64" {
-		return errors.New("The architecture of this computer is not supported for creating a guest yet.")
+		return errors.New("本机系统架构暂不支持创建客机")
 	}
 	intelMac := p.Host.System == "macos" && p.Host.Arch == "amd64" && p.Format == "pkgdmg"
 	if p.Version == "" || (p.Version != p.Host.Version && !(intelMac && intelMacVersionCompatible(p.Host.Version, p.Version))) || p.Bytes < 0 || p.Bytes > 64<<30 {
-		return errors.New("The system image does not match this computer's version.")
+		return errors.New("系统镜像与本机版本不匹配")
 	}
 	switch p.Host.System {
 	case "macos":
 		if p.Host.Arch == "amd64" {
 			if p.Format != "pkgdmg" || (p.Version == p.Host.Version && p.Build != p.Host.Build) || p.Build == "" || !intelMacVersionCompatible(p.Host.Version, p.Version) {
-				return errors.New("The Intel macOS install materials do not match this Mac's version")
+				return errors.New("Intel macOS 安装材料与本机版本不匹配")
 			}
 			if p.IntegrityURL == "" || len(p.IntegritySHA256) != 64 || trustedURL(p.IntegrityURL, "macos") != nil {
-				return errors.New("The Apple installer integrity list is missing")
+				return errors.New("缺少 Apple 安装包完整性清单")
 			}
 			if _, err := hex.DecodeString(p.IntegritySHA256); err != nil {
-				return errors.New("The Apple installer integrity list digest is invalid")
+				return errors.New("Apple 安装包完整性清单摘要无效")
 			}
 			break
 		}
 		if p.Format != "ipsw" || p.Build != p.Host.Build || p.Host.Arch != "arm64" {
-			return errors.New("The macOS recovery image does not match this computer's version.")
+			return errors.New("macOS 恢复镜像与本机版本不匹配")
 		}
 		if !semver.IsValid("v"+p.Version) || semver.Compare("v"+p.Version, "v26.4") < 0 {
-			return errors.New("Matching the macOS image automatically requires this computer to run macOS 26.4 or later, to support the FSKit read-only mount used by the current workbench.")
+			return errors.New("自动匹配 macOS 镜像需要本机运行 macOS 26.4 或更新版本，以支持当前工作台使用的 FSKit 只读挂载")
 		}
 	case "windows-11":
 		if p.Format != "esd" || p.Host.Arch != "amd64" || p.Host.Edition == "" || p.Host.Language == "" || p.Build == "" {
-			return errors.New("The Windows installation image information is incomplete.")
+			return errors.New("Windows 安装镜像信息不完整")
 		}
 	case "debian-12", "debian-13", "ubuntu-22.04", "ubuntu-24.04":
 		if p.Format != "qcow2" {
-			return errors.New("The Linux installation image does not match this computer.")
+			return errors.New("Linux 安装镜像与本机不匹配")
 		}
 	default:
-		return errors.New("The supported local systems are macOS, Windows 11, Debian 12/13 and Ubuntu 22.04/24.04.")
+		return errors.New("当前支持的本机系统为 macOS、Windows 11、Debian 12/13 和 Ubuntu 22.04/24.04")
 	}
 	if p.Path != "" && (!filepath.IsAbs(p.Path) || filepath.Clean(p.Path) != p.Path || strings.ContainsAny(p.Path, "\r\n\x00")) {
-		return errors.New("Invalid local system image path.")
+		return errors.New("本机系统镜像路径无效")
 	}
 	if p.URL != "" {
 		if err := trustedURL(p.URL, p.Host.System); err != nil {
@@ -117,7 +117,7 @@ func (p Plan) Validate() error {
 		}
 	}
 	if p.Path == "" && p.URL == "" {
-		return errors.New("The system installation files are missing.")
+		return errors.New("缺少系统安装材料")
 	}
 	return nil
 }
@@ -125,13 +125,13 @@ func (p Plan) Validate() error {
 func trustedURL(raw, system string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil || u.Port() != "" || u.Fragment != "" {
-		return errors.New("Invalid system files download address.")
+		return errors.New("系统材料下载地址无效")
 	}
 	// Microsoft's HTTPS catalog publishes ESDs on this HTTP-only CDN route.
 	// Its pinned SHA-256 is mandatory and verified before any image is applied.
 	microsoftESD := system == "windows-11" && u.Scheme == "http" && u.Hostname() == "dl.delivery.mp.microsoft.com"
 	if u.Scheme != "https" && !microsoftESD {
-		return errors.New("Invalid system files download protocol.")
+		return errors.New("系统材料下载协议无效")
 	}
 	allowed := map[string][]string{
 		"macos":      {"updates.cdn-apple.com", "appldnld.apple.com", "swcdn.apple.com"},
@@ -145,7 +145,7 @@ func trustedURL(raw, system string) error {
 			return nil
 		}
 	}
-	return errors.New("The system files download address does not belong to a supported system vendor.")
+	return errors.New("系统材料下载地址不属于受支持的系统厂商")
 }
 
 func metadata(ctx context.Context, client *http.Client, address string, out any) error {
@@ -160,14 +160,14 @@ func metadata(ctx context.Context, client *http.Client, address string, out any)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("The system catalog returned HTTP %d", response.StatusCode)
+		return fmt.Errorf("系统目录返回 HTTP %d", response.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, (8<<20)+1))
 	if err != nil {
 		return err
 	}
 	if len(data) > 8<<20 {
-		return errors.New("The system catalog exceeds the size limit.")
+		return errors.New("系统目录超过大小限制")
 	}
 	if strings.HasSuffix(address, ".xml") {
 		return xml.Unmarshal(data, out)
@@ -244,14 +244,14 @@ func macCatalog(ctx context.Context, client *http.Client, host Identity) (Plan, 
 		} `json:"firmwares"`
 	}
 	if err := metadata(ctx, client, "https://api.ipsw.me/v4/device/VirtualMac2,1?type=ipsw", &catalog); err != nil {
-		return Plan{}, fmt.Errorf("Could not find an Apple recovery image matching this computer. You can choose an existing IPSW: %w", err)
+		return Plan{}, fmt.Errorf("查找与本机一致的 Apple 恢复镜像失败，可选择已有 IPSW：%w", err)
 	}
 	for _, media := range catalog.Firmware {
 		if media.Version == host.Version && media.Build == host.Build {
 			return Plan{Host: host, Version: media.Version, Build: media.Build, Format: "ipsw", URL: media.URL, Digest: "sha256:" + media.SHA256, Bytes: media.Bytes}, nil
 		}
 	}
-	return Plan{}, fmt.Errorf("No recovery image was found for macOS %s (%s). Choose an existing matching IPSW", host.Version, host.Build)
+	return Plan{}, fmt.Errorf("未找到 macOS %s（%s）的恢复镜像，请选择已有的对应 IPSW", host.Version, host.Build)
 }
 
 const windowsCatalogURL = "https://download.microsoft.com/download/eb1cc454-1c9a-4c94-adf8-b30c7f3d03d1/products.xml"
@@ -279,15 +279,15 @@ func windowsCatalog(ctx context.Context, client *http.Client, host Identity) (Pl
 	// published 25H2 catalog as a fallback, without changing the selected release.
 	var catalog windowsMediaCatalog
 	if err := metadata(ctx, client, windowsCatalogURL, &catalog); err != nil {
-		return Plan{}, fmt.Errorf("Reading the Microsoft installation catalog failed. You can choose an existing ISO: %w", err)
+		return Plan{}, fmt.Errorf("读取微软安装目录失败，可选择已有 ISO：%w", err)
 	}
 	if plan, ok := selectWindowsMedia(catalog, host); ok {
 		return plan, nil
 	}
 	if currentErr != nil {
-		return Plan{}, fmt.Errorf("Could not read the Microsoft catalog matching this computer's version. Check the selected proxy and try again: %w", currentErr)
+		return Plan{}, fmt.Errorf("无法读取匹配本机版本的微软目录，请检查所选代理后重试：%w", currentErr)
 	}
-	return Plan{}, fmt.Errorf("The current Microsoft catalog has no matching media for Windows 11 %s %s %s. Choose an existing ISO", host.Version, host.Edition, host.Language)
+	return Plan{}, fmt.Errorf("微软当前目录没有 Windows 11 %s %s %s 的对应介质，请选择已有 ISO", host.Version, host.Edition, host.Language)
 }
 
 func selectWindowsMedia(catalog windowsMediaCatalog, host Identity) (Plan, bool) {
@@ -322,7 +322,7 @@ func linuxCatalog(host Identity, template []byte) (Plan, error) {
 			return Plan{Host: host, Version: host.Version, Format: "qcow2", URL: image.Location, Digest: image.Digest, Bytes: image.Bytes}, nil
 		}
 	}
-	return Plan{}, errors.New("This installer is missing a verified Linux image matching this computer's distribution.")
+	return Plan{}, errors.New("此安装包缺少与本机发行版一致的已校验 Linux 镜像")
 }
 
 func (p Plan) CachedPath(cache string) string {

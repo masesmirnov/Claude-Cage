@@ -6,11 +6,11 @@ const output = process.env.CAGE_TEST_CAPTURE || "/tmp/cage-sidebar-session-runni
 await mkdir(output, {recursive:true});
 for (const platform of ["darwin", "windows", "linux"]) {
   const sessions = [
-    {id:"external",title:"Session in another window",running:true},
-    {id:"owned",title:"Session opened in Cage",running:true,active:true},
-    {id:"waiting",title:"Session waiting to open"},
-    {id:"available",title:"Session that can be continued"},
-    {id:"desktop",title:"Set the interface font and design, keep the ellipsis for long titles",running:true,claude_desktop:true,pinned:true},
+    {id:"external",title:"其他窗口中的会话",running:true},
+    {id:"owned",title:"Cage 中已打开的会话",running:true,active:true},
+    {id:"waiting",title:"等待打开的会话"},
+    {id:"available",title:"可以接续的会话"},
+    {id:"desktop",title:"设置界面字体和设计，保留长标题的省略显示",running:true,claude_desktop:true,pinned:true},
   ];
   const releases = [], opens = [];
   let behavior = "hold", state;
@@ -31,7 +31,7 @@ for (const platform of ["darwin", "windows", "linux"]) {
         opens.push(session.id);
         const mode = behavior;
         if (mode === "hold") await new Promise(resolve=>releases.push(resolve));
-        if (mode === "error") return route.fulfill({status:409,contentType:"text/plain; charset=utf-8",body:"The original session is still running in another window. Exit it first."});
+        if (mode === "error") return route.fulfill({status:409,contentType:"text/plain; charset=utf-8",body:"原会话仍在其他窗口运行，请先退出原会话"});
         const terminal = {id:"terminal-"+session.id,kind:"claude",workspace:session.workspace,title:session.title,cli_session_id:session.id};
         state.terminals.push(terminal);
         return route.fulfill({json:{desktop_terminal_id:terminal.id}});
@@ -47,8 +47,8 @@ for (const platform of ["darwin", "windows", "linux"]) {
     const owned = page.getByRole("tab",{name:sessions[1].title,exact:true});
     const desktop = page.getByRole("button",{name:sessions[4].title,exact:true});
     const desktopRow = page.locator('[data-tab-id="session:desktop"]');
-    const desktopIcon = desktopRow.getByRole("img",{name:/In use by Claude Desktop/});
-    const externalIcon = page.locator('[data-tab-id="session:external"]').getByRole("img",{name:/In use by another window/});
+    const desktopIcon = desktopRow.getByRole("img",{name:/Claude Desktop 占用中/});
+    const externalIcon = page.locator('[data-tab-id="session:external"]').getByRole("img",{name:/其他窗口占用中/});
     await external.waitFor();
     await owned.waitFor();
     assert.equal(await external.isDisabled(),true,"external running history must be disabled before clicking");
@@ -59,20 +59,20 @@ for (const platform of ["darwin", "windows", "linux"]) {
     assert.equal(await external.locator(".spin").count(),0,"other-window occupancy looked like loading");
     assert.equal(await external.evaluate(element=>getComputedStyle(element).opacity),"1","occupied title was faded");
     assert.equal(await desktop.evaluate(element=>getComputedStyle(element).opacity),"1");
-    await owned.getByRole("img",{name:"Session is running",exact:true}).waitFor();
+    await owned.getByRole("img",{name:"会话正在运行",exact:true}).waitFor();
     await desktopIcon.hover();
-    await page.getByRole("tooltip",{name:/In use by Claude Desktop/}).waitFor();
+    await page.getByRole("tooltip",{name:/Claude Desktop 占用中/}).waitFor();
     await page.mouse.move(1200,10);
     await desktopIcon.focus();
-    await page.getByRole("tooltip",{name:/In use by Claude Desktop/}).waitFor();
+    await page.getByRole("tooltip",{name:/Claude Desktop 占用中/}).waitFor();
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("tooltip").isVisible(),false);
     // Touch users can inspect the status with the shared long-press hint.
     await desktopIcon.dispatchEvent("pointerdown",{pointerType:"touch"});
-    await page.getByRole("tooltip",{name:/In use by Claude Desktop/}).waitFor();
+    await page.getByRole("tooltip",{name:/Claude Desktop 占用中/}).waitFor();
     await desktopIcon.dispatchEvent("pointerup",{pointerType:"touch"});
     await page.keyboard.press("Escape");
-    assert.match(await external.getAttribute("title"),/Exit the original session/);
+    assert.match(await external.getAttribute("title"),/退出原会话/);
     const box = await external.boundingBox();
     await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
     assert.deepEqual(opens,[],"disabled external session sent an open request");
@@ -95,7 +95,7 @@ for (const platform of ["darwin", "windows", "linux"]) {
     await page.setViewportSize({width:1280,height:850});
 
     await waiting.click();
-    await waiting.getByRole("img",{name:"Opening the session",exact:true}).waitFor();
+    await waiting.getByRole("img",{name:"正在打开会话",exact:true}).waitFor();
     assert.equal(await waiting.isDisabled(),true);
     assert.equal(await available.isEnabled(),true,"unrelated history flickered disabled");
     assert.equal(await owned.isEnabled(),true);
@@ -105,7 +105,7 @@ for (const platform of ["darwin", "windows", "linux"]) {
     behavior = "error";
     await available.focus();
     await page.keyboard.press("Enter");
-    const failure = page.getByRole("alert").filter({hasText:"still running in another window"});
+    const failure = page.getByRole("alert").filter({hasText:"原会话仍在其他窗口运行"});
     await failure.waitFor();
     assert.equal(await waiting.isEnabled(),true,"cancelled request kept its row disabled");
     assert.equal(await available.isEnabled(),true,"failed open kept its row disabled");
@@ -117,7 +117,7 @@ for (const platform of ["darwin", "windows", "linux"]) {
     sessions[0].running = false;
     sessions[4].running = false;
     await page.evaluate(()=>window.dispatchEvent(new Event("cage-cli-sessions-changed")));
-    await page.waitForFunction(()=>document.querySelector('[aria-label="Session in another window"]')?.disabled === false);
+    await page.waitForFunction(()=>document.querySelector('[aria-label="其他窗口中的会话"]')?.disabled === false);
     assert.equal(await externalIcon.count(),0);
     assert.equal(await desktopIcon.count(),0,"Desktop indicator survived after exit");
     assert.equal(await desktop.isEnabled(),true);
@@ -130,9 +130,9 @@ for (const platform of ["darwin", "windows", "linux"]) {
     behavior = "hold";
     await page.clock.install();
     await available.click();
-    await available.getByRole("img",{name:"Opening the session",exact:true}).waitFor();
+    await available.getByRole("img",{name:"正在打开会话",exact:true}).waitFor();
     await page.clock.fastForward(60001);
-    await page.getByRole("alert").filter({hasText:"Opening the session timed out. The history is kept"}).waitFor();
+    await page.getByRole("alert").filter({hasText:"打开会话超时，历史已保留"}).waitFor();
     assert.equal(await available.isEnabled(),true);
     assert.deepEqual(errors,[]);
     await page.locator(".sidebar-scroll").screenshot({path:`${output}/${platform}-timeout.png`});

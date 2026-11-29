@@ -64,7 +64,7 @@ export function vaultPage() {
     const button = event.target.closest?.("button, input[type=submit], [role=button]");
     if (!button) return;
     const label = `${button.textContent || ""} ${button.value || ""} ${button.getAttribute("aria-label") || ""}`;
-    if (button.type === "submit" || /log\s*in|sign\s*in|next|continue|change password/i.test(label)) capture(button.form || document);
+    if (button.type === "submit" || /log\s*in|sign\s*in|登录|登入|下一步|继续|next|continue|修改密码|保存密码|change password/i.test(label)) capture(button.form || document);
   }, true);
   document.addEventListener("keydown", event => {
     if (event.isTrusted && event.key === "Enter" && event.target instanceof HTMLInputElement)
@@ -154,9 +154,9 @@ export class BrowserVault {
   }
   async evaluate(entry, expression) {
     const contextId = this.context(entry);
-    if (!contextId) throw new Error("The sign-in page has changed. Try again later.");
+    if (!contextId) throw new Error("登录页面已变化，请稍后重试");
     const result = await this.cdp("Runtime.evaluate", { expression, contextId, returnByValue: true }, entry.sid);
-    if (result.exceptionDetails) throw new Error("The page could not handle the password operation.");
+    if (result.exceptionDetails) throw new Error("网页未能处理密码操作");
     return result.result?.value;
   }
   async request(input) {
@@ -166,7 +166,7 @@ export class BrowserVault {
       return { ok: true };
     }
     if (input.action === "status") {
-      if (!/^[a-f0-9]{64}$/.test(input.lease)) throw new Error("Invalid unlock state.");
+      if (!/^[a-f0-9]{64}$/.test(input.lease)) throw new Error("解锁状态无效");
       if (this.lease !== input.lease) { this.pending.clear(); this.usernames.clear(); }
       this.lease = input.lease;
       this.deadline = this.now() + 6500;
@@ -189,21 +189,21 @@ export class BrowserVault {
       result.candidates = [...this.pending.values()].map(({ expires, ...value }) => value);
       return result;
     }
-    if (!this.lease || input.lease !== this.lease) throw new Error("The vault is locked. Try again.");
+    if (!this.lease || input.lease !== this.lease) throw new Error("保险箱已锁定，请重试");
     if (input.action === "candidate") {
       const value = this.pending.get(input.candidate);
-      if (!value) throw new Error("Sign-in record expired. Sign in again.");
+      if (!value) throw new Error("登录记录已过期，请重新登录");
       return value;
     }
     if (input.action === "dismiss") { this.pending.delete(input.candidate); return { ok: true }; }
     if (input.action === "fill") {
       const entry = [...this.sessions.values()].find(value => value.tab === input.tab);
-      if (!entry || input.tab !== this.active() || (this.tab(input.tab)?.login || this.tab(input.tab)?.incognito)) throw new Error("The current page has changed");
+      if (!entry || input.tab !== this.active() || (this.tab(input.tab)?.login || this.tab(input.tab)?.incognito)) throw new Error("当前网页已切换");
       const filled = await this.evaluate(entry, `globalThis.cageVault?.fill(${JSON.stringify(input)}) === true`);
       if (filled) this.usernames.set(entry.tab, { origin: input.origin, username: input.username, expires: this.now() + 120000 });
-      if (!filled) throw new Error("No sign-in form to fill was found, or the page has changed");
+      if (!filled) throw new Error("未找到可填写的登录框，或页面已变化");
       return { ok: true };
     }
-    throw new Error("Invalid password operation.");
+    throw new Error("密码操作无效");
   }
 }

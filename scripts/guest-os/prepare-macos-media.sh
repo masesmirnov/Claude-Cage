@@ -37,7 +37,7 @@ desktop_media() (
         bash "$src/claude-desktop-macos.sh" verify-media "$media/claude.dmg" "$version"
         exit 0
     fi
-    printf 'Downloading claude.dmg\n'
+    printf '下载 claude.dmg\n'
     fetch "$url" "$temporary/claude.dmg" claude.dmg
     bash "$src/claude-desktop-macos.sh" verify-media "$temporary/claude.dmg" "$version"
     digest=$(shasum -a 256 "$temporary/claude.dmg" | cut -d' ' -f1)
@@ -53,7 +53,7 @@ download() {
     if [[ -f $target && ! -L $target ]]; then
         if [[ -z $expected && ${CAGE_REFRESH_TOOLS:-} != 1 ]] || [[ -n $expected && $(shasum -a 256 "$target" | cut -d' ' -f1) == "$expected" ]]; then return; fi
     fi
-    printf 'Downloading %s\n' "$name"
+    printf '下载 %s\n' "$name"
     temporary=$(mktemp "$media/.$name.XXXXXXXX")
     if ! fetch "$url" "$temporary" "$name" "" "$expected"; then
         if [[ -z $api ]] || ! fetch "$api" "$temporary" "$name" application/octet-stream "$expected"; then

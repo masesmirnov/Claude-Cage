@@ -60,7 +60,7 @@ export function ProjectMedia({ reference, label, sessionID }) {
               part.mime,
             )
           )
-            throw Error("The file preview data is invalid.");
+            throw Error("文件预览数据无效。");
           version = part.version;
           size = part.size;
           mime = part.mime;
@@ -68,7 +68,7 @@ export function ProjectMedia({ reference, label, sessionID }) {
             c.charCodeAt(0),
           );
           if (!bytes.length || offset + bytes.length > size)
-            throw Error("The file transfer is incomplete.");
+            throw Error("文件传输不完整。");
           chunks.push(bytes);
           offset += bytes.length;
           setProgress(Math.round((offset * 100) / size));
@@ -79,7 +79,7 @@ export function ProjectMedia({ reference, label, sessionID }) {
         if (!controller.signal.aborted)
           setError(
             e.status === 404
-              ? "The media file was not found, or Cage on the computer needs an update."
+              ? "未找到媒体文件，或电脑端 Cage 需要更新。"
               : e.message,
           );
       }
@@ -118,14 +118,14 @@ export function ProjectMedia({ reference, label, sessionID }) {
         <span>{title}</span>
         <small>
           {error
-            ? "Retry"
+            ? "重试"
             : loading
-              ? progress + "% · Cancel"
+              ? progress + "% · 取消"
               : media
-                ? "Collapse"
+                ? "收起"
                 : kind === "video"
-                  ? "Load video"
-                  : "View image"}
+                  ? "加载视频"
+                  : "查看图片"}
         </small>
       </button>
       {error && (
@@ -142,13 +142,13 @@ export function ProjectMedia({ reference, label, sessionID }) {
             playsInline
             preload="metadata"
             aria-label={title}
-            onError={() => setError("This device cannot play the video codec.")}
+            onError={() => setError("此设备无法播放该视频编码。")}
           />
         ) : (
           <img
             src={media}
             alt={title}
-            onError={() => setError("This device cannot decode the image.")}
+            onError={() => setError("此设备无法解码该图片。")}
           />
         ))}
     </span>

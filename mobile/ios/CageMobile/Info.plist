@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
 	<string>Cage</string>
 	<key>CFBundleExecutable</key>
@@ -34,9 +34,9 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan the Cage pairing QR code on your computer.</string>
+	<string>扫描电脑上的 Cage 配对二维码。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connect to the LAN Cage relay you configured.</string>
+	<string>连接您配置的局域网 Cage 中继。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

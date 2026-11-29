@@ -126,11 +126,11 @@ function App() {
   // Keep feedback continuous until polling observes the accepted start job.
   const clientStatus = serverStatus && { ...serverStatus, keyboard: clientKeyboard(serverStatus.keyboard) };
   const status = clientStatus && startRequest
-    ? { ...clientStatus, job: { running: true, kind: "start", message: "Starting the Cage environment…" } }
+    ? { ...clientStatus, job: { running: true, kind: "start", message: "正在启动 Cage 环境…" } }
     : clientStatus;
   const system = status?.guest_system || account?.guest_system;
   const macGuest = system === "macos";
-  const nativeGuestLabel = {macos: "macOS", "windows-11": "Windows", "windows-remote": "Windows cloud"}[system];
+  const nativeGuestLabel = {macos: "macOS", "windows-11": "Windows", "windows-remote": "Windows 云端"}[system];
   const { active } = layout;
   const setActive = id => setLayout(previous => focusTab(previous, id));
   const workspaceBox = useRef(null);
@@ -230,8 +230,8 @@ function App() {
       } catch {
         if (!cancelled) {
           setToast(tabs.some(tab => [leftId, rightId].includes(tab.id) && tab.incognito)
-            ? "Incognito tabs can be split with a terminal; splitting two web pages currently works only for regular tabs."
-            : "Cannot adjust the browser split. Make sure the environment components are up to date, both pages belong to the same browser profile, and the guest Chromium is version 155 or later.");
+            ? "无痕标签可与终端分屏；两个网页分屏目前仅支持普通标签。"
+            : "无法调整浏览器分屏。请确认环境组件已更新，两个网页属于同一浏览器配置，且客机 Chromium 为 155 或更高版本。");
           setLayout(previous => ({ active: previous.active }));
         }
       }
@@ -275,25 +275,25 @@ function App() {
     terminal && !showHome ? current.workspace : workspace;
   const setupProxy = !nativeGuestLabel && needsProxySetup(settings, status, proxy);
   const network = connectionError
-    ? { mode: "unknown", label: "Internet access status unconfirmed" }
+    ? { mode: "unknown", label: "外网状态待确认" }
     : networkState(status);
   const runtimeLabel = connectionError
-    ? "Connection lost"
+    ? "连接中断"
     : busy
       ? network.mode === "checking" || status?.job?.kind === "safety"
-        ? "Checking"
+        ? "检查中"
         : status?.job?.kind === "stop"
-          ? "Stopping"
+          ? "停止中"
           : running
-            ? "Applying"
-            : "Starting"
+            ? "应用中"
+            : "启动中"
       : status?.ready
         ? network.mode === "open"
-          ? "Running"
-          : "Available offline"
+          ? "运行中"
+          : "离线可用"
         : running
-          ? status?.environment_update_required ? "Environment update needed" : "Browser needs recovery"
-          : "Stopped";
+          ? status?.environment_update_required ? "环境待更新" : "浏览器待恢复"
+          : "已停止";
   const notify = (text) => setToast(text);
   // A Linux environment keeps what it learned about project files for a while.
   const projectFilesCached = settings?.project_file_cache === true &&
@@ -302,7 +302,7 @@ function App() {
     setProjectRefreshing(true);
     try {
       await api("/projects/refresh", {});
-      setToast("Project files refreshed");
+      setToast("项目文件已刷新");
     } catch (error) {
       setToast(error.message);
     } finally {
@@ -411,7 +411,7 @@ function App() {
     incognito = Boolean(current?.incognito),
   ) => {
     if (!browserAvailable) {
-      notify("The browser of this Windows cloud environment is not connected yet. You can use the isolated PowerShell terminal for now.");
+      notify("此 Windows 云端环境的浏览器尚未接通。当前可使用隔离 PowerShell 终端。");
       return null;
     }
     setTailnetLogin(null);
@@ -431,7 +431,7 @@ function App() {
                 incognito,
                 kind: "web",
                 url,
-                title: "New tab",
+                title: "新标签页",
               },
             ],
       );
@@ -513,13 +513,13 @@ function App() {
     sessionOpenRequest.current = request;
     setOpeningSession(session.id);
     setSessionOpenError(null);
-    const timer = setTimeout(() => controller.abort(new Error("Opening the session timed out. The history is kept. Reopen it; if it still fails, export a diagnostics bundle in Settings.")), 60000);
+    const timer = setTimeout(() => controller.abort(new Error("打开会话超时，历史已保留。请重新打开；若仍失败，请在设置中导出诊断包。")), 60000);
     try {
       const view = await api("/cli/sessions/" + session.id + "/open", {}, undefined, {}, { signal: controller.signal });
       const terminals = await api("/terminals", undefined, undefined, {}, { signal: controller.signal });
       if (sessionOpenRequest.current !== request) return;
       const terminal = terminals.find(item => item.id === view.desktop_terminal_id && item.cli_session_id === session.id);
-      if (!terminal) throw new Error("The terminal state has changed. Reopen the session.");
+      if (!terminal) throw new Error("终端状态已变化，请重新打开会话");
       showTerminal(terminal);
       sessionsChanged();
     } catch (error) {
@@ -536,7 +536,7 @@ function App() {
     }
   };
   const archiveSession = async (session, anchor) => {
-    await confirm({title:"Archive this session?", body:"Archiving closes the associated terminal. History is kept and can be restored from archived sessions in Settings.", confirm:"Archive session", pendingLabel:"Archiving…", anchor,
+    await confirm({title:"归档这段会话？", body:"归档会关闭关联终端。历史将保留，可从设置中的已归档会话恢复。", confirm:"归档会话", pendingLabel:"正在归档…", anchor,
       submit: async () => {
         await api("/cli/sessions/" + session.id + "/archive", {});
         setTabs(list => list.filter(tab => tab.cli_session_id !== session.id));
@@ -561,7 +561,7 @@ function App() {
   );
   const openEditor = async (path = workspace) => {
     if (!browserAvailable || !editorAvailable) {
-      notify("The file editor of this Windows cloud environment is not connected yet. You can work with files in isolated PowerShell for now.");
+      notify("此 Windows 云端环境的文件编辑器尚未接通。当前可在隔离 PowerShell 中操作文件。");
       return;
     }
     if (!path) { setProjectDialog({}); return; }
@@ -582,7 +582,7 @@ function App() {
                 kind: "editor",
                 workspace: path,
                 url: `http://127.0.0.1:18080/?folder=${encodeURIComponent(path)}`,
-                title: "File editor",
+                title: "文件编辑器",
               },
             ],
       );
@@ -596,9 +596,9 @@ function App() {
       if (
         !tab.closed &&
         !(await confirm({
-          title: "Close this terminal session?",
-          body: "Interactive commands in this terminal may be interrupted. Web pages and other terminals are not affected.",
-          confirm: "Close terminal",
+          title: "关闭这个终端会话？",
+          body: "该终端中的交互命令可能被中断。网页和其他终端不受影响。",
+          confirm: "关闭终端",
         }))
       )
         return;
@@ -612,9 +612,9 @@ function App() {
       if (
         tab.kind === "editor" &&
         !(await confirm({
-          title: "Close the file editor?",
-          body: "Save unfinished changes first. Files stay in the shared project.",
-          confirm: "Close editor",
+          title: "关闭文件编辑器？",
+          body: "请先保存未完成的修改。文件仍保留在共享项目中。",
+          confirm: "关闭编辑器",
         }))
       )
         return;
@@ -652,7 +652,7 @@ function App() {
       const url = normalizeURL(address);
       if (network.mode !== "open" && !isGuestLocalURL(url)) {
         setSafetyOpen(true);
-        notify("Complete the critical checks before visiting external sites.");
+        notify("请先完成关键检查，再访问外部网站。");
         return;
       }
       await action("/browser/navigate", { id, url });
@@ -664,9 +664,9 @@ function App() {
   const stop = async () => {
     if (
       await confirm({
-        title: setupProgress ? "Stop installing the environment?" : "Stop the current environment?",
-        body: setupProgress ? "The current installation task will stop. You can continue installing the next time you start the environment." : "Save your files first. The current terminal sessions will end; browser sign-ins and project files are kept.",
-        confirm: setupProgress ? "Stop installation" : "Stop environment",
+        title: setupProgress ? "停止安装环境？" : "停止当前环境？",
+        body: setupProgress ? "当前安装任务会停止。下次启动环境时可以继续安装。" : "请先保存文件。当前终端会话会结束，浏览器登录和项目文件会保留。",
+        confirm: setupProgress ? "停止安装" : "停止环境",
       })
     )
       await action("/stop");
@@ -732,7 +732,7 @@ function App() {
               if (live) setBrowserError("");
               return result;
             }).catch(error => {
-              if (live) setBrowserError(next.guest_system === "macos" ? "Sync the macOS components in the environment settings, and make sure the guest graphical account is signed in." : error.message);
+              if (live) setBrowserError(next.guest_system === "macos" ? "请在环境设置中同步 macOS 组件，并确认已登录客机图形账户。" : error.message);
               return null;
             }) : null,
             api("/terminals"),
@@ -903,7 +903,7 @@ function App() {
     if (current && current.kind !== "terminal")
       lastBrowserTab.current = current.id;
     document.title =
-      (current?.title && current.title !== "New tab"
+      (current?.title && current.title !== "新标签页"
         ? current.title + " · "
         : "") + "Cage";
     if (active && !current?.incognito) localStorage.setItem(clientStorageKey("cage-active"), active);
@@ -1135,18 +1135,18 @@ function App() {
         }
         if (connectionError || fatal) {
           setDialog({
-            title: "Quit Cage",
-            body: "The workbench connection was lost, so the environment state cannot be confirmed. Background tasks that are still running will continue.",
-            confirm: "Quit the desktop app only",
+            title: "退出 Cage",
+            body: "工作台连接已中断，暂时无法确认环境状态。仍在运行的后台任务会继续。",
+            confirm: "仅退出桌面应用",
             resolve: (confirmed) => confirmed && native("quitNow"),
           });
           return;
         }
         setDialog({
-          title: "Quit Cage",
-          body: "Save your files and settings before quitting. You can keep the environment running so background tasks continue; it reconnects the next time you open Cage.",
-          confirm: "Stop environment and quit",
-          secondary: "Keep running and quit",
+          title: "退出 Cage",
+          body: "退出前请保存文件和设置。可以保留环境，让后台任务继续运行；下次打开会重新连接。",
+          confirm: "停止环境并退出",
+          secondary: "保留运行并退出",
           resolve: async (result) => {
             if (result === "secondary") {
               await native("quitNow");
@@ -1196,7 +1196,7 @@ function App() {
   const claudeLabels = new Map(claudeProfiles.accounts?.map((account) => [account.id, account.label || account.email]));
   const claudeNumbers = new Map(claudeProfiles.accounts?.map((account, index) => [account.id, index + 1]));
   const terminalAccountName = (tab) => claudeLabels.get(tab.claude_account_id) ||
-    (tab.terminalKind === "claude-login" ? "New account sign-in" : tab.claude_account_id ? "Claude account" : "");
+    (tab.terminalKind === "claude-login" ? "新账号登录" : tab.claude_account_id ? "Claude 账号" : "");
   const displayTabs = orderedTabs(tabs, metadata).map((tab) =>
     tab.claude_account_id || tab.terminalKind === "claude-login" ? { ...tab,
       claudeLabel: terminalAccountName(tab), claudeAccountNumber: claudeNumbers.get(tab.claude_account_id) } : tab);
@@ -1232,7 +1232,7 @@ function App() {
       localStorage.setItem(clientStorageKey(key), JSON.stringify(value));
       setter(value);
     } catch {
-      notify("Could not save interface preferences. Check the local storage space.");
+      notify("未能保存界面偏好，请检查本地存储空间。");
     }
   };
   const changeTabMetadata = (next) => {
@@ -1299,21 +1299,21 @@ function App() {
   const terminalHeader = tab => {
     const path = tab?.workspace || workspace;
     const account = tab?.claude_account_id && terminalAccountName(tab);
-    const detail = tab?.terminalKind === "claude-login" ? `Sign-in · ${account || "New account"}`
-      : account ? `Claude · ${account}${tab.claude_account_source === "default" ? " (account at launch)" : ""}` : "";
+    const detail = tab?.terminalKind === "claude-login" ? `登录 · ${account || "新账号"}`
+      : account ? `Claude · ${account}${tab.claude_account_source === "default" ? "（启动时账号）" : ""}` : "";
     const location = split && tab ? `heading-${tab.id}` : "heading";
     return <TerminalHeader tab={tab} project={projectName(path, groups)} metadata={metadata}
       contentWorkspace={path} terminalDetail={detail} terminalDetailHint={tab?.claude_account_source === "default"
-        ? "This terminal is labeled with the regular terminal's sign-in at launch. If the regular terminal switched accounts, reopen the work session to confirm the identity." : detail}
+        ? "此终端按启动时的普通终端登录标记。若普通终端已换号，请重新打开工作会话确认身份。" : detail}
       busy={busy} onHome={() => setHome(true)}
       sidebarButton={sidebarButton(paneSide(tab?.id))} exitButton={expandButton(tab)}
       location={location} triggerRef={!tab || tab.id === active ? terminalTrigger : undefined}
       menu={terminalMenuAt(location)} onClose={() => closeTab(tab)} />;
   };
   const recoverEditor = async tab => {
-    if (!(await confirm({ title: "Restart the editor?", body: "Save your files first. The browser, terminals and environment keep running.", confirm: "Restart editor" }))) return;
+    if (!(await confirm({ title: "重启编辑器？", body: "请先保存文件。浏览器、终端和环境会继续运行。", confirm: "重启编辑器" }))) return;
     setRecoveringEditor(true);
-    try { await api("/browser/editor-restart", { workspace: tab.workspace || workspace }); notify("Editor restored"); }
+    try { await api("/browser/editor-restart", { workspace: tab.workspace || workspace }); notify("编辑器已恢复"); }
     catch (error) { notify(error.message); }
     finally { setRecoveringEditor(false); }
   };
@@ -1345,7 +1345,7 @@ function App() {
           onClose={dialog.pending ? undefined : () => finishDialog(false)}
           footer={
             <>
-              <button disabled={dialog.pending} onClick={() => finishDialog(false)}>Cancel</button>
+              <button disabled={dialog.pending} onClick={() => finishDialog(false)}>取消</button>
               {dialog.secondary && (
                 <button disabled={dialog.pending} onClick={() => finishDialog("secondary")}>
                   {dialog.secondary}
@@ -1365,16 +1365,16 @@ function App() {
       )}
       {quitting && (
         <Modal
-          title={quitting.error ? "Could not finish quitting" : "Stopping the environment"}
+          title={quitting.error ? "未能完成退出" : "正在停止环境"}
           onClose={cancelAutomaticExit}
           footer={
             <>
               <button onClick={cancelAutomaticExit}>
-                {quitting.error ? "Stay in Cage" : "Cancel automatic quit"}
+                {quitting.error ? "留在 Cage" : "取消自动退出"}
               </button>
               {quitting.error && (
                 <button className="primary" onClick={stopAndQuit}>
-                  Retry stopping and quit
+                  重试停止并退出
                 </button>
               )}
             </>
@@ -1387,15 +1387,15 @@ function App() {
             <p>
               {quitting.error ||
                 (connectionError
-                  ? "Restoring the workbench connection. Once it is back, Cage keeps confirming the stop result."
-                  : "Cage quits automatically once stopping finishes. Canceling automatic quit only keeps the window; the environment still stops.")}
+                  ? "正在恢复工作台连接，恢复后会继续确认停止结果。"
+                  : "停止完成后 Cage 会自动退出。取消自动退出只保留窗口，环境仍会停止。")}
             </p>
             {!quitting.error && (
               <p>
                 <LoaderCircle size={16} className="spin" />{" "}
                 {status?.job?.running
                   ? status.job.message
-                  : "Confirming the environment has stopped…"}
+                  : "正在确认环境已停止…"}
               </p>
             )}
           </div>
@@ -1408,10 +1408,10 @@ function App() {
       <>
         <div className="boot-screen">
           <Shield size={36} />
-          <h1>Connect to the Cage workbench</h1>
+          <h1>连接 Cage 工作台</h1>
           <p>{fatal}</p>
           <p className="muted">
-            Open it from the Cage app, or run <code>cage desktop</code> in a terminal.
+            请从 Cage 应用打开，或在终端运行 <code>cage desktop</code>。
           </p>
           <button
             className="primary"
@@ -1419,7 +1419,7 @@ function App() {
               nativeAvailable() ? native("reconnect") : location.reload()
             }
           >
-            Reconnect
+            重新连接
           </button>
         </div>
         {dialogs}
@@ -1433,7 +1433,7 @@ function App() {
           <h1>Cage</h1>
           <p>
             <LoaderCircle size={16} className="spin" />
-            Connecting to the workspace…
+            正在连接工作区…
           </p>
         </div>
         {dialogs}
@@ -1516,24 +1516,24 @@ function App() {
           {!managementPage && showHome && terminalHeader(null)}
           {!managementPage && status.ready && status.guest_system === "windows-remote" && !status.workload_ready && !connectionError && <div className="remote-capability-banner" role="status">
             <span>{browserAvailable
-              ? `Windows cloud: isolated PowerShell and the browser are connected, the internet is ${guestCapability(status, "network") ? "open" : "not open yet"}; the desktop and external projects are still being adapted.`
-              : "Windows cloud is being adapted: isolated PowerShell is connected; the browser, desktop and external projects are not connected yet."}</span>
-            {browserAvailable && <button disabled={!status.ready || busy} onClick={() => openBrowser()}>Open browser</button>}
-            <button disabled={!status.ready || busy} onClick={() => createTerminal(status.workspace || "", "shell").catch(e => notify(e.message))}>Open PowerShell</button>
+              ? `Windows 云端：隔离 PowerShell 和浏览器已接通，外网${guestCapability(status, "network") ? "已开放" : "尚未开放"}；桌面和外部项目仍在适配。`
+              : "Windows 云端适配中：隔离 PowerShell 已接通，浏览器、桌面和外部项目尚未接通。"}</span>
+            {browserAvailable && <button disabled={!status.ready || busy} onClick={() => openBrowser()}>打开浏览器</button>}
+            <button disabled={!status.ready || busy} onClick={() => createTerminal(status.workspace || "", "shell").catch(e => notify(e.message))}>打开 PowerShell</button>
           </div>}
           {browserAvailable && browserError && running && !connectionError && <div className="connection-banner" role="status">
-            <span>The guest browser cannot connect right now. {browserError}</span>
-            <button onClick={() => refreshStatus.current?.()}>Retry</button>
+            <span>客机浏览器暂时无法连接。{browserError}</span>
+            <button onClick={() => refreshStatus.current?.()}>重试</button>
           </div>}
           {connectionError && (
             <div className="connection-banner" role="alert">
-              The workbench connection was lost, so the backend status is unknown for now.
+              工作台连接中断，后台状态暂时未知。
               <button
                 onClick={() =>
                   nativeAvailable() ? native("reconnect") : location.reload()
                 }
               >
-                Reconnect to the workbench
+                重新连接工作台
               </button>
             </div>
           )}
@@ -1541,7 +1541,7 @@ function App() {
             <main className="management-page" aria-labelledby={managementPage + "-title"}>
               <header className="chrome management-header">
                 {sidebarButton()}
-                <h1 id={managementPage + "-title"} tabIndex={-1}>{managementPage === "tailscale" ? "Tailscale" : "Claude account management"}</h1>
+                <h1 id={managementPage + "-title"} tabIndex={-1}>{managementPage === "tailscale" ? "Tailscale" : "Claude 账号管理"}</h1>
               </header>
               <div className="management-content">
                 {managementPage === "tailscale" ? <TailscalePanel status={status}
@@ -1553,7 +1553,7 @@ function App() {
                   }}
                   onConfirm={confirm} onInstall={async () => {
                     const nativeGuest = ["macos", "windows-11"].includes(status.guest_system);
-                    if (nativeGuest && !await confirm({ title: "Update environment components?", body: "Updating reconnects the browser and display components; save your work first. The device identity, public key and personal data are kept.", confirm: "Update components" })) return;
+                    if (nativeGuest && !await confirm({ title: "更新环境组件？", body: "更新会重新连接浏览器和显示组件，请先保存工作。设备身份、公钥和个人数据保留。", confirm: "更新组件" })) return;
                     await action(nativeGuest ? "/environment/update" : "/tailscale/install", {});
                   }} /> : <ClaudeAccountsPanel store={claudeProfiles} tabs={tabs} onConfirm={confirm}
                   running={status.vm_running} environmentBusy={busy || storageRecovery}
@@ -1563,7 +1563,7 @@ function App() {
           )}
           <main className={`workspace ${split ? "workspace-split" : ""}`} ref={workspaceBox} hidden={Boolean(managementPage)}
             style={{ "--split-left": `${100 * (dualBrowser && nativeSplit?.fraction || 0.5)}%` }}>
-            {dropSide && <div aria-hidden="true" className={`split-drop split-${dropSide}`}>{dropSide === "left" ? "Drop on the left" : "Drop on the right"}</div>}
+            {dropSide && <div aria-hidden="true" className={`split-drop split-${dropSide}`}>{dropSide === "left" ? "放到左侧" : "放到右侧"}</div>}
             {!storageRecovery && desktopOpen && macGuest && <MacOSAppWindow key="claude-desktop" uploads={desktopFiles.uploads} keyboard={status.keyboard} remoteRef={remote}
               onStatus={notify} onFallback={(text, message) => setTransfer({ text, message })} visible={!settingsOpen && !managementPage} onConfirm={confirm}
               sidebarCollapsed={sidebarCollapsed} onExpand={() => persist("cage-sidebar-collapsed", false, setSidebarCollapsed)} />}
@@ -1578,8 +1578,8 @@ function App() {
             />}
             {status.environment_update_required && !busy && (
               <div className="environment-update-banner" role="status">
-                <span>{status.environment_update_error || "The environment components need an update. Save the files in the editor first."}</span>
-                <button onClick={() => openSettings("project")}>View and update</button>
+                <span>{status.environment_update_error || "环境组件需要更新。请先保存编辑器中的文件。"}</span>
+                <button onClick={() => openSettings("project")}>查看并更新</button>
               </div>
             )}
             {!storageRecovery && (status.vm_running || terminal) && (
@@ -1621,11 +1621,11 @@ function App() {
                         tabId={liveBrowser?.id} onStatus={notify}
                         onFallback={(text, message) => setTransfer({ text, message })} />}
                       {!status.ready && <div className="view-overlay">
-                        <RefreshCw /><h3>The browser connection is unavailable for now</h3>
-                        <p>The environment and terminals can still run; restoring the browser does not stop existing terminals.</p>
-                        <button className="primary" disabled={busy} onClick={() => startEnvironment({})}>Restore browser</button>
+                        <RefreshCw /><h3>浏览器连接暂时不可用</h3>
+                        <p>环境和终端仍可运行；恢复浏览器不会停止现有终端。</p>
+                        <button className="primary" disabled={busy} onClick={() => startEnvironment({})}>恢复浏览器</button>
                       </div>}
-                      {status.ready && !splitReady && <div className="view-overlay">Adjusting the browser layout…</div>}
+                      {status.ready && !splitReady && <div className="view-overlay">正在调整浏览器布局…</div>}
                     </div>
                   </section>
                 )}
@@ -1638,7 +1638,7 @@ function App() {
                     <div className="pane-body">
                       <TerminalView
                         session={{ ...tab, id: tab.sessionId }}
-                        onLoginTab={({ id }) => showBrowserResult({ id, kind: "web", login: true, incognito: true, title: "Account authorization" })}
+                        onLoginTab={({ id }) => showBrowserResult({ id, kind: "web", login: true, incognito: true, title: "账号授权" })}
                         onControls={(control) =>
                           control
                             ? terminalControls.current.set(tab.id, control)
@@ -1659,48 +1659,48 @@ function App() {
                 <div className="welcome-content">
                   <img className="welcome-logo" src={logo} alt="Cage" />
                   {storageRecovery ? <>
-                    <h1>The environment storage needs recovery</h1>
+                    <h1>环境存储需要恢复</h1>
                     <p className="welcome-subtitle"><SafetyMessage message={status.storage_recovery.error} /></p>
-                    <p className="field-help">Recover the environment storage in Settings, then start the browser and terminals. The diagnostics bundle can be exported from the same page.</p>
-                    <button className="primary" onClick={() => openSettings("project")}>Recover environment storage</button>
+                    <p className="field-help">在设置中恢复环境存储后，再启动浏览器和终端。诊断包可以从同一页面导出。</p>
+                    <button className="primary" onClick={() => openSettings("project")}>恢复环境存储</button>
                   </> : setupProgress ? <>
-                    <h1>{status.job.error ? "Environment installation not completed" : "Installing the Cage environment"}</h1>
+                    <h1>{status.job.error ? "环境安装未完成" : "正在安装 Cage 环境"}</h1>
                     <SetupProgress job={status.job} onDetails={() => setDetails(true)}
                       onStop={stop} onRetry={() => startEnvironment(status.job.kind === "guest-install" ? { guest_system: status.job.setup_progress.system } : {})} disconnected={Boolean(connectionError)} />
                   </> : <>
                   <h1>
                     {busy
                       ? status.job.kind === "stop"
-                        ? "Stopping the Cage environment"
+                        ? "正在停止 Cage 环境"
                         : status.job.kind === "storage"
-                          ? "Adjusting the environment storage"
+                          ? "正在调整环境存储"
                         : status.job.kind === "project"
-                          ? "Opening the project"
-                          : "Preparing the Cage environment"
+                          ? "正在打开项目"
+                          : "正在准备 Cage 环境"
                       : running
                         ? !status.ready
-                          ? "The Cage environment is connecting"
-                          : "The Cage environment is ready"
+                          ? "Cage 环境正在连接"
+                          : "Cage 环境已就绪"
                         : setupProxy
-                          ? "Preparing a separate workspace for Claude"
-                          : "Start the Cage environment first"}
+                          ? "为 Claude 准备独立工作区"
+                          : "先启动 Cage 环境"}
                   </h1>
                   <p className="welcome-subtitle">
                     <SafetyMessage message={busy
                       ? status.job.message
                       : running
                         ? !status.ready
-                          ? status.environment_update_error || "The browser connection is not ready. Restore the connection or keep using the terminal."
+                          ? status.environment_update_error || "浏览器连接尚未就绪，可以恢复连接或继续使用终端。"
                           : network.mode === "open"
-                            ? status.guest_system === "windows-remote" ? "The environment is connected and the network check passed. You can browse the web or use isolated PowerShell." : "The environment is connected and the network check passed. You can browse the web or open local projects."
-                            : `${network.label}. The terminal and ${status.guest_system === "windows-remote" ? "isolated working folder" : "local files"} are still available.`
+                            ? status.guest_system === "windows-remote" ? "环境已连接，网络检查通过。可以浏览网页或使用隔离 PowerShell。" : "环境已连接，网络检查通过。可以浏览网页或打开本地项目。"
+                            : `${network.label}。终端与${status.guest_system === "windows-remote" ? "隔离工作目录" : "本地文件"}仍可使用。`
                         : setupProxy
-                          ? "Connect your proxy first, then start the browser, terminals and editor. No extra proxy software is needed."
-                          : "Prepare a separate browser and terminal, then start working once the network checks finish."} />
+                          ? "先连接你的代理，再启动浏览器、终端和编辑器。无需安装额外的代理软件。"
+                          : "准备独立的浏览器和终端，完成网络检查后开始工作。"} />
                   </p>
                   {!running && !nativeGuestLabel && (
-                    <ol className="onboarding-steps" aria-label="Get started with Cage">
-                      {["Set up proxy", "Start environment", "Start working"].map(
+                    <ol className="onboarding-steps" aria-label="开始使用 Cage">
+                      {["配置代理", "启动环境", "开始工作"].map(
                         (label, index) => (
                           <li
                             key={label}
@@ -1724,18 +1724,18 @@ function App() {
                         size={24}
                       />
                       <span>
-                        <strong>Cage isolated environment</strong>
+                        <strong>Cage 隔离环境</strong>
                         <small>
                           {running
                             ? runtimeLabel
                             : setupProxy
-                              ? "Bring your own proxy subscription, YAML config or node"
-                              : nativeGuestLabel ? `${nativeGuestLabel} guest installed` : "Proxy configured; the first start downloads the development environment"}
+                              ? "自备代理订阅、YAML 配置或节点"
+                              : nativeGuestLabel ? `${nativeGuestLabel} 客机已安装` : "代理已配置，首次启动会下载开发环境"}
                         </small>
                       </span>
                     </div>
                     {!busy && !running && !account?.guest_system && status.local_vm_storage && !isRemoteClient() && <GuestSystemPicker system={guestSystem} onChange={setGuestSystem} />}
-                    {!running && !nativeGuestLabel && status.local_vm_storage && !isRemoteClient() && <button className="storage-entry text-button" disabled={busy} onClick={() => openSettings("project")}>Choose environment storage location</button>}
+                    {!running && !nativeGuestLabel && status.local_vm_storage && !isRemoteClient() && <button className="storage-entry text-button" disabled={busy} onClick={() => openSettings("project")}>选择环境存储位置</button>}
                     <div className="start-project-footer">
                       <span>
                         {busy
@@ -1743,8 +1743,8 @@ function App() {
                           : running
                             ? network.label
                             : setupProxy
-                              ? "Waiting for proxy setup"
-                              : "Environment stopped"}
+                              ? "等待配置代理"
+                              : "环境已停止"}
                       </span>
                       <button
                         className="primary"
@@ -1780,17 +1780,17 @@ function App() {
                           <TerminalSquare size={16} />
                         )}
                         {busy
-                          ? "Working…"
+                          ? "正在处理…"
                           : !running
                             ? setupProxy
-                              ? "Set up network and proxy"
-                              : guestSystem?.activate ? "Open workbench" : guestSystem?.pending ? "Continue installation" :
-                                guestSystem && guestSystem.guest_system !== "debian-13" ? "Install guest" : "Start Cage environment"
+                              ? "配置网络与代理"
+                              : guestSystem?.activate ? "打开工作台" : guestSystem?.pending ? "继续安装" :
+                                guestSystem && guestSystem.guest_system !== "debian-13" ? "安装客户机" : "启动 Cage 环境"
                             : !status.ready
-                              ? "Restore browser"
+                              ? "恢复浏览器"
                               : !workspace && projectsAvailable
-                                ? "Open project"
-                                : "New terminal"}
+                                ? "打开项目"
+                                : "新建终端"}
                       </button>
                     </div>
                     {terminalMenuAt("start")}
@@ -1800,15 +1800,15 @@ function App() {
                       {macGuest && <MacOSLogin disabled={!status.ready || busy} />}
                       <button onClick={newTerminalHere} data-terminal-location="shortcuts" aria-haspopup="menu" disabled={busy}>
                         <TerminalSquare size={16} />
-                        New terminal
+                        新建终端
                       </button>
                       <button
                         onClick={() => openEditor(contentWorkspace)}
                         disabled={!status.ready || busy || !editorAvailable}
-                        title={editorAvailable ? undefined : "The current environment has no file editor connected yet; use PowerShell to manage files in the isolated working folder"}
+                        title={editorAvailable ? undefined : "当前环境尚未接通文件编辑器，可使用 PowerShell 管理隔离工作目录中的文件"}
                       >
                         <FileCode2 size={16} />
-                        Browse files
+                        浏览文件
                       </button>
                     </div>
                   )}
@@ -1816,22 +1816,22 @@ function App() {
                   {!running && !nativeGuestLabel && (
                     <p className="welcome-hint">
                       {setupProxy
-                        ? "Cage does not provide a proxy or a Claude account. Once connected, finish signing in to Claude inside Cage."
-                        : "During the first installation you can follow the download and setup progress in the operation details; if interrupted, you can continue installing."}
+                        ? "Cage 不提供代理或 Claude 账户。连接后，在 Cage 内完成 Claude 登录。"
+                        : "首次安装时可在操作详情中查看下载和配置进度；中断后可以继续安装。"}
                     </p>
                   )}
                   {running && status.ready && (
                     <p className="welcome-hint">
-                      {status.guest_system === "windows-remote" ? "PowerShell and the browser need no Claude sign-in. You only need to sign in to an account when using Claude." : <>After opening a project, enter <code>claude</code> in the terminal and sign in to your account as prompted.</>}
+                      {status.guest_system === "windows-remote" ? "PowerShell 和浏览器无需 Claude 登录。只有使用 Claude 时才需要登录账户。" : <>打开项目后，在终端输入 <code>claude</code>，按提示登录你的账户。</>}
                       <br />
-                      {status.guest_system === "windows-remote" ? "Files are saved in the isolated cloud working folder, and your local folders are not mounted." : isRemoteClient() ? "Opened projects are in the cloud, and edits and deletions act directly on the cloud files." : "Opened projects are shared with this computer, and edits and deletions of files are synced."}
+                      {status.guest_system === "windows-remote" ? "文件保存在云端隔离工作目录中，不会挂载你的本地文件夹。" : isRemoteClient() ? "打开的项目位于云端，编辑和删除会直接影响云端文件。" : "打开的项目与本机共享，编辑和删除文件会同步。"}
                     </p>
                   )}
                   </>}
                   {status.project_error && (
                     <div className="start-error" role="alert">
-                      <strong>Some project folders are not connected yet</strong>
-                      <p>The environment and browser can keep running.</p>
+                      <strong>部分项目文件夹尚未连接</strong>
+                      <p>环境和浏览器可继续使用。</p>
                       {status.project_errors?.length ? (
                         <ul className="project-connection-errors">
                           {status.project_errors.map(({ path, message, recovery }) => (
@@ -1849,14 +1849,14 @@ function App() {
                   )}
                   {!storageRecovery && !setupProgress && status.job?.error && (
                     <div className="start-error" role="alert">
-                      <strong>{status.job.message || "This operation was not completed"}</strong>
+                      <strong>{status.job.message || "本次操作未完成"}</strong>
                       <p><SafetyMessage message={status.job.error} /></p>
                       {status.can_restore && (
                         <button
                           className="text-button"
                           onClick={() => openSettings("project")}
                         >
-                          View recovery options
+                          查看恢复选项
                         </button>
                       )}
                     </div>
@@ -1866,7 +1866,7 @@ function App() {
                       className="text-button details-link"
                       onClick={() => setDetails(true)}
                     >
-                      View operation details
+                      查看操作详情
                     </button>
                   )}
                 </div>
@@ -1875,33 +1875,33 @@ function App() {
           </main>
           <footer className="status-bar">
             {sidebarCollapsed && <AppUpdateButton updates={appUpdates} />}
-            <button onClick={() => setSafetyOpen(true)} title="Network and isolation checks">
+            <button onClick={() => setSafetyOpen(true)} title="网络与隔离检查">
               <EnvironmentShield
                 size={14}
                 healthy={status.ready && network.mode === "open"}
               />
-              <span>{running ? network.label : "Network check"}</span>
+              <span>{running ? network.label : "网络检查"}</span>
             </button>
             <span className="status-divider" />
             <button onClick={() => openSettings("network")}>
               <MapPin size={12} />
               <span>
                 {status.network_error
-                  ? "Exit unconfirmed"
+                  ? "出口待确认"
                   : status.location || status.safety?.exit_ip
                     ? [
                         status.safety?.exit_ip || status.location?.ip,
                         status.location?.country,
                         status.location?.city,
                       ].filter(Boolean).join(" · ")
-                    : "Designated proxy exit"}
+                    : "指定代理出口"}
               </span>
             </button>
             <span className="status-divider" />
             <button onClick={() => openSettings("region")}>
               <Clock3 size={12} />
               {settings.timezone}
-              {settings.auto_timezone ? " · Auto" : ""}
+              {settings.auto_timezone ? " · 自动" : ""}
             </button>
             <span className="status-divider" />
             <NetworkLatency
@@ -1919,12 +1919,12 @@ function App() {
                   ? status.job.message
                   : running
                     ? status.ready
-                      ? isRemoteClient() ? "Files are saved in the cloud" : "Files sync with this computer"
-                      : "Environment running · browser needs recovery"
+                      ? isRemoteClient() ? "文件保存在云端" : "文件与本机同步"
+                      : "环境运行中 · 浏览器待恢复"
                     : "")} />
             </span>
             {status.job?.log && (
-              <button title="Operation details" onClick={() => setDetails(true)}>
+              <button title="操作详情" onClick={() => setDetails(true)}>
                 <MoreHorizontal size={15} />
               </button>
             )}
@@ -1933,10 +1933,10 @@ function App() {
               disabled={
                 Boolean(startRequest) || (!running && !busy) || (status?.job?.kind === "stop" && busy)
               }
-              title="Stop the current environment"
+              title="停止当前环境"
             >
               <Power size={12} />
-              <span>Stop environment</span>
+              <span>停止环境</span>
             </button>
           </footer>
         </div>
@@ -1969,19 +1969,19 @@ function App() {
       )}
       {rename && (
         <Modal
-          title="Rename tab"
+          title="重命名标签"
           onClose={() => setRename(null)}
           footer={
             <>
-              <span className="save-note">Only changes the name shown in the workbench</span>
-              <button onClick={() => setRename(null)}>Cancel</button>
+              <span className="save-note">仅修改工作台中显示的名称</span>
+              <button onClick={() => setRename(null)}>取消</button>
               <button
                 className="primary"
                 form="rename-tab"
                 type="submit"
                 disabled={!rename.title.trim()}
               >
-                Save name
+                保存名称
               </button>
             </>
           }
@@ -2017,7 +2017,7 @@ function App() {
               setRename(null);
             }}
           >
-            <label htmlFor="tab-title">Tab name</label>
+            <label htmlFor="tab-title">标签名称</label>
             <input
               id="tab-title"
               autoFocus
@@ -2032,12 +2032,12 @@ function App() {
       )}
       {transfer && (
         <Modal
-          title="Text transfer"
+          title="文本传递"
           onClose={() => setTransfer(null)}
           footer={
             <>
-              <span className="save-note">Text is transferred only when you act</span>
-              <button onClick={() => setTransfer(null)}>Close</button>
+              <span className="save-note">仅在你的操作下传递文本</span>
+              <button onClick={() => setTransfer(null)}>关闭</button>
               <button
                 className="primary"
                 onClick={() => {
@@ -2045,7 +2045,7 @@ function App() {
                   setTransfer(null);
                 }}
               >
-                Paste into Cage
+                粘贴到 Cage
               </button>
             </>
           }
@@ -2053,7 +2053,7 @@ function App() {
           <div className="modal-body">
             <p>{transfer.message}</p>
             <textarea
-              aria-label="Text to transfer"
+              aria-label="待传递文本"
               className="transfer-text"
               value={transfer.text}
               onChange={(e) =>
@@ -2064,13 +2064,13 @@ function App() {
         </Modal>
       )}
       {details && (
-        <Modal title="Operation details" wide onClose={() => setDetails(false)}>
+        <Modal title="操作详情" wide onClose={() => setDetails(false)}>
           <div className="modal-body">
             <p><SafetyMessage message={status.job.message} /></p>
             {status.job.error && (
               <div className="error-message"><SafetyMessage message={status.job.error} /></div>
             )}
-            <pre className="job-log">{status.job.log || "No logs yet"}</pre>
+            <pre className="job-log">{status.job.log || "暂无日志"}</pre>
           </div>
         </Modal>
       )}
@@ -2083,7 +2083,7 @@ function App() {
                   safety: {
                     ...status.safety,
                     gate: null,
-                    error: "The control service connection was lost, so the current internet access status cannot be confirmed.",
+                    error: "控制服务连接中断，无法确认当前外网状态",
                   },
                 }
               : status

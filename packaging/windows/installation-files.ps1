@@ -192,17 +192,17 @@ function Save-Transfer($Transfer) {
 
 function Complete-Transfer {
     $transfer = Get-Content -LiteralPath $Receipt -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($transfer.kind -ne 'cage-installation' -or !(Test-Path -LiteralPath (Join-Path $Target $identityName))) { throw 'The installation directory has not been restored. The transaction receipt was kept.' }
-    if ($transfer.backupPath -and (Test-Path -LiteralPath $transfer.backupPath)) { throw ('The old directory still needs recovery. The transaction receipt was kept:' + $transfer.backupPath) }
+    if ($transfer.kind -ne 'cage-installation' -or !(Test-Path -LiteralPath (Join-Path $Target $identityName))) { throw '安装目录尚未恢复，事务回执已保留。' }
+    if ($transfer.backupPath -and (Test-Path -LiteralPath $transfer.backupPath)) { throw ('旧目录仍需恢复，事务回执已保留：' + $transfer.backupPath) }
     foreach ($entry in $transfer.moves) {
         if ($entry.state -eq 'absent') { continue }
         $relative = if ($entry.state -eq 'moved') { $entry.destination } else { $entry.path }
-        if (!(Get-Item -LiteralPath (Join-Path $Target $relative) -Force -ErrorAction SilentlyContinue)) { throw ('Personal files have not been restored. The transaction receipt was kept:' + $relative) }
+        if (!(Get-Item -LiteralPath (Join-Path $Target $relative) -Force -ErrorAction SilentlyContinue)) { throw ('个人文件尚未恢复，事务回执已保留：' + $relative) }
     }
     $receiptStream = Open-ReadLocked $Receipt
     try { $hash = Stream-Hash $receiptStream } finally { $receiptStream.Dispose() }
     Remove-MatchingFile (Split-Path $Receipt -Parent) (Split-Path $Receipt -Leaf) $hash
-    if (Test-Path -LiteralPath $Receipt) { throw 'The installation receipt changed during completion and was kept for verification.' }
+    if (Test-Path -LiteralPath $Receipt) { throw '安装回执在完成期间发生变化，已保留待核对。' }
 }
 
 $Target = [IO.Path]::GetFullPath($Target).TrimEnd([IO.Path]::DirectorySeparatorChar)
@@ -210,19 +210,19 @@ foreach ($rootPath in @($Target, $Source)) {
     if (!$rootPath) { continue }
     $rootEntry = Get-Item -LiteralPath $rootPath -Force -ErrorAction SilentlyContinue
     if ($rootEntry -and $rootEntry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw ('The installation directory itself is a filesystem link. The original files were kept. Choose the actual program directory:' + $rootPath)
+        throw ('安装目录本身是文件系统链接，原文件已保留。请选择实际程序目录：' + $rootPath)
     }
 }
 if ($Operation -eq 'prepare') {
     $diagnosticStep = 'reading_new_manifest'
-    if (Test-Path -LiteralPath $Receipt) { throw ('An installation transaction is still unfinished. Keep and check the receipt:' + $Receipt) }
+    if (Test-Path -LiteralPath $Receipt) { throw ('仍有未完成的安装事务，请保留并检查回执：' + $Receipt) }
     $current = Read-FileManifest (Join-Path $Target $manifestName)
     $legacySnapshot = !$current.Count -and $LegacyTarget
     if ($legacySnapshot) {
         $identity = Open-ReadLocked (Join-Path $Target $identityName)
         try { $current[$identityName] = Stream-Hash $identity } finally { $identity.Dispose() }
     }
-    if (!$current.Count) { throw 'The new program has no valid file manifest. The installation was stopped.' }
+    if (!$current.Count) { throw '新程序缺少有效文件清单，安装已停止。' }
     $diagnosticStep = 'reading_new_uninstaller'
     $uninstaller = Open-ReadLocked (Join-Path $Target 'Uninstall.exe')
     try { $current['Uninstall.exe'] = Stream-Hash $uninstaller } finally { $uninstaller.Dispose() }
@@ -319,7 +319,7 @@ if ($Operation -eq 'prepare') {
         $from = Join-Path $Source $from
         $to = Join-Path $Target $to
         if (!(Get-Item -LiteralPath $from -Force -ErrorAction SilentlyContinue)) {
-            if ($Operation -eq 'restore' -and !(Get-Item -LiteralPath $to -Force -ErrorAction SilentlyContinue)) { throw ('A personal file to restore could not be located. The receipt was kept:' + $entry.path) }
+            if ($Operation -eq 'restore' -and !(Get-Item -LiteralPath $to -Force -ErrorAction SilentlyContinue)) { throw ('待恢复的个人文件无法定位，回执已保留：' + $entry.path) }
             if ($Operation -eq 'move' -and $entry.state -eq 'prepared') { $entry.state = 'absent'; Save-Transfer $transfer }
             continue
         }
@@ -337,7 +337,7 @@ if ($Operation -eq 'prepare') {
         }
     }
     if ($Operation -eq 'move' -and @($moves | Where-Object { $_.destination.StartsWith('Cage-preserved-files/') }).Count) {
-        Write-Output ('Modified files with the same name or old program files were kept in' + (Join-Path $Target 'Cage-preserved-files'))
+        Write-Output ('同名修改或旧程序文件已保留在 ' + (Join-Path $Target 'Cage-preserved-files'))
     }
 } elseif ($Operation -eq 'cleanup') {
     $diagnosticStep = 'verifying_previous_file_ownership'
@@ -351,32 +351,32 @@ if ($Operation -eq 'prepare') {
                 try { if ((Stream-Hash $copy) -ne $entry.sha256) { continue } } finally { $copy.Dispose() }
             }
             Remove-MatchingFile $Source $entry.path $entry.sha256
-        } catch { Write-Output 'Files that changed or were in use during installation were kept in the old directory.' }
+        } catch { Write-Output '安装期间变化或被占用的文件已保留在旧目录。' }
     }
     Remove-EmptyDirectories $Source $transfer.directories
     if (@(Get-ChildItem -LiteralPath $Source -Force).Count) {
         $recovery = Join-Path $Target ('Cage-preserved-files/late-' + [guid]::NewGuid().ToString('N'))
         [IO.Directory]::CreateDirectory((Split-Path $recovery -Parent)) | Out-Null
         [IO.Directory]::Move($Source, $recovery)
-        Write-Output ('Files that changed during installation were kept in' + $recovery)
+        Write-Output ('安装期间变化的文件已保留在 ' + $recovery)
     } else { [IO.Directory]::Delete($Source) }
     Complete-Transfer
 } elseif ($Operation -eq 'detach') {
     # Source is the installation folder, Target the new backup folder.
     $diagnosticStep = 'detaching_previous_application'
     $transfer = Get-Content -LiteralPath $Receipt -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($transfer.kind -ne 'cage-installation' -or !$Source) { throw 'The install transaction receipt is invalid; the original install folder was kept.' }
-    if (Test-Path -LiteralPath $Target) { throw 'The backup folder already exists; the original install folder was kept.' }
+    if ($transfer.kind -ne 'cage-installation' -or !$Source) { throw '安装事务回执无效，原安装目录已保留。' }
+    if (Test-Path -LiteralPath $Target) { throw '备份目录已存在，原安装目录已保留。' }
     $Source = [IO.Path]::GetFullPath($Source).TrimEnd([IO.Path]::DirectorySeparatorChar)
     Move-TopLevel $Source $Target @($transfer.keepInPlace) -RemoveEmptyTarget
 } elseif ($Operation -eq 'attach') {
     # Source is a complete program folder: the staged update, or the previous
     # application during a rollback. Target is the installation folder.
     $diagnosticStep = 'attaching_application'
-    if (!$Source) { throw 'The program folder to publish is missing.' }
+    if (!$Source) { throw '缺少待发布的程序目录。' }
     $Source = [IO.Path]::GetFullPath($Source).TrimEnd([IO.Path]::DirectorySeparatorChar)
     Move-TopLevel $Source $Target @()
-    if (@(Get-ChildItem -LiteralPath $Source -Force).Count) { throw 'The program folder still has unpublished files, which were kept for checking.' }
+    if (@(Get-ChildItem -LiteralPath $Source -Force).Count) { throw '程序目录仍有未发布的文件，已保留待核对。' }
     [IO.Directory]::Delete($Source)
 } elseif ($Operation -eq 'complete') {
     $diagnosticStep = 'completing_transaction_receipt'
@@ -385,7 +385,7 @@ if ($Operation -eq 'prepare') {
     # The payload list comes from this uninstaller's embedded build manifest.
     $diagnosticStep = 'reading_uninstall_manifest'
     $owned = Read-FileManifest $Manifest
-    if (!$owned.Count) { throw 'The uninstall file manifest is invalid. The original files were kept.' }
+    if (!$owned.Count) { throw '卸载文件清单无效，原文件已保留。' }
     $installed = Read-FileManifest (Join-Path $Target $manifestName)
     if ($installed.ContainsKey('Uninstall.exe')) { $owned['Uninstall.exe'] = $installed['Uninstall.exe'] }
     $actual = @(Read-Tree $Target @($owned.Keys) | Where-Object { !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object { Relative-Path $Target $_.FullName })
@@ -410,5 +410,5 @@ if ($Operation -eq 'prepare') {
     if (!$remaining.Count) {
         if ($owned.ContainsKey($identityName)) { Remove-MatchingFile $Target $identityName $owned[$identityName] }
         if (@(Get-ChildItem -LiteralPath $Target -Force).Count -eq 0) { [IO.Directory]::Delete($Target) }
-    } else { Write-Output ('Files added or modified by the user were kept in' + $Target) }
+    } else { Write-Output ('用户新增或修改的文件已保留在 ' + $Target) }
 }

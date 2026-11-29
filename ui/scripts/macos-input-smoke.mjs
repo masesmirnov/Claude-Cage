@@ -50,10 +50,10 @@ async function until(predicate) {
   assert(predicate(), "expected native window input did not arrive");
 }
 try {
-  await page.getByRole("button", { name: chrome ? "Open browser" : app, exact: true }).click();
-  const surface = page.getByAltText(app + " guest window");
+  await page.getByRole("button", { name: chrome ? "打开浏览器" : app, exact: true }).click();
+  const surface = page.getByAltText(app + " 客机窗口");
   await surface.waitFor();
-  await page.getByLabel("Input to " + app).waitFor({ state: "attached" });
+  await page.getByLabel("向 " + app + " 输入").waitFor({ state: "attached" });
   const bounds = await surface.boundingBox();
   await page.mouse.move(bounds.x + 80, bounds.y + 100);
   await page.mouse.down();
@@ -76,17 +76,17 @@ try {
   assert(inputs.some(input => input.code === "KeyF" && input.command));
   assert(inputs.some(input => input.code === "KeyA" && input.command));
   await until(() => inputs.some(input => input.action === "ime" && input.mode === "status"));
-  await page.getByLabel("Input to " + app).evaluate(element => {
+  await page.getByLabel("向 " + app + " 输入").evaluate(element => {
     element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     element.value = "nihao";
     element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true, data: "nihao" }));
-    element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "Привет🙂" }));
+    element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你好🙂" }));
   });
   await page.keyboard.press("Enter");
   await until(() => inputs.some(input => input.action === "ime" && input.mode === "commit"));
   const composition = inputs.filter(input => input.action === "ime" && input.mode !== "status");
   assert.deepEqual(composition.map(input => input.mode), ["begin", "update", "commit"]);
-  assert.equal(composition[2].text, "Привет🙂");
+  assert.equal(composition[2].text, "你好🙂");
   assert(composition.every(input => input.session === composition[0].session && input.geometry === geometry));
   assert.deepEqual(composition.map(input => input.sequence), [0, 1, 2]);
   await until(() => inputs.some(input => input.code === "Enter" && !input.down));

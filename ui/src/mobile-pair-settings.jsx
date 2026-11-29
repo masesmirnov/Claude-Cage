@@ -25,8 +25,8 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
         if (state.paired) setCode(null);
         else if (code && Date.now() >= Date.parse(code.expires)) {
           setCode(null);
-          setNotice("The QR code has expired. Generate a new one.");
-        } else if (code && state.status.includes("not completed")) {
+          setNotice("二维码已过期，请重新生成。");
+        } else if (code && state.status.includes("未完成")) {
           setCode(null);
           setNotice(state.status);
         }
@@ -61,11 +61,11 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
   async function remove() {
     if (
       !(await onConfirm({
-        title: "Remove the paired phone?",
+        title: "移除配对手机？",
         body: device?.model
-          ? `After removing ${device.model}, this phone must scan the QR code again to reach the workbench.`
-          : "This phone must scan the QR code again to reach the workbench.",
-        confirm: "Remove phone",
+          ? `移除 ${device.model} 后，这部手机需要重新扫码才能访问工作台。`
+          : "这部手机需要重新扫码才能访问工作台。",
+        confirm: "移除手机",
       }))
     )
       return;
@@ -85,45 +85,45 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
   }
   // Center the QR and its actions. Relay controls use the same theme below.
   return (
-    <section className="remote-link-settings" aria-label="Remote connection">
+    <section className="remote-link-settings" aria-label="远程连接">
       <div className="section-title">
-        <h3>Remote connection</h3>
+        <h3>远程连接</h3>
         <p>
-          Once a phone is paired, it can open the remote browser and Claude Desktop, continue Claude Code sessions and handle tool approvals.
+          手机配对后可以打开远程浏览器和 Claude Desktop，也可以继续 Claude Code 会话、处理工具审批。
         </p>
       </div>
-      <section className="remote-pair-card" aria-label="Phone pairing">
-        <h4>{paired ? "Phone paired" : "Connect to Cage with your phone"}</h4>
+      <section className="remote-pair-card" aria-label="手机配对">
+        <h4>{paired ? "手机已配对" : "用手机连接 Cage"}</h4>
         {paired && (
-          <p className="remote-pair-device" aria-label="Paired phone">
+          <p className="remote-pair-device" aria-label="已配对手机">
             {device?.model ? (
               <>
                 <strong>{device.model}</strong>
                 <span>{device.platform === "ios" ? "iOS" : "Android"}</span>
               </>
             ) : (
-              <span>Model not available yet. Update Cage on the phone and reconnect.</span>
+              <span>型号待获取，请更新手机端 Cage 后重新连接。</span>
             )}
           </p>
         )}
         {paired ? (
-          <p role="status">Tap Reconnect on the phone to open the workbench.</p>
+          <p role="status">在手机上点「重新连接」即可打开工作台。</p>
         ) : (
           <p className="remote-pair-instruction">
-            Open Cage on the phone, choose Connect computer, then scan the QR code with Scan QR code, or choose Use pairing code and paste the pairing code copied on this computer.
+            打开手机 Cage，选择「连接电脑」，用「扫码连接」扫描二维码，或选择「使用配对码」粘贴电脑上复制的配对码。
           </p>
         )}
-        {paired && power?.active && <p className="note">Remote standby has asked the host to stay awake; the screen can still turn off. The original system sleep policy is restored after you remove the pairing or stop the backend service.</p>}
-        {paired && power?.error && <p role="alert">Preventing host sleep did not take effect: {power.error}</p>}
+        {paired && power?.active && <p className="note">远程待机已请求主机保持运行，屏幕可正常熄灭。移除配对或结束后台服务后恢复原系统休眠策略。</p>}
+        {paired && power?.error && <p role="alert">主机防休眠未生效：{power.error}</p>}
         {code && (
           <div className="remote-pair-code">
             <img
               src={code.image}
-              alt="Phone pairing QR code"
+              alt="手机配对二维码"
               width="320"
               height="320"
             />
-            <p className="field-help">The QR code is valid for about two minutes. Refresh it once it expires.</p>
+            <p className="field-help">二维码约两分钟有效，过期后可刷新。</p>
           </div>
         )}
         {!code && !paired && (
@@ -134,7 +134,7 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
         <div className="remote-pair-actions">
           {paired ? (
             <button type="button" disabled={busy} onClick={remove}>
-              Remove paired phone
+              移除配对手机
             </button>
           ) : (
             <button
@@ -144,7 +144,7 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
               onClick={generate}
             >
               <QrCode size={18} />
-              {busy ? "Generating…" : code ? "Refresh QR code" : "Generate pairing QR code"}
+              {busy ? "正在生成…" : code ? "刷新二维码" : "生成配对二维码"}
             </button>
           )}
           {code && (
@@ -153,35 +153,35 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
               onClick={async () => {
                 try {
                   await writeClipboard(code.manual);
-                  setNotice("The one-time pairing code was copied. Paste it on the phone.");
+                  setNotice("一次性配对码已复制，可在手机上粘贴。");
                 } catch {
-                  setNotice("Copy failed. Use the QR code instead.");
+                  setNotice("复制失败，请使用二维码。");
                 }
               }}
             >
-              Copy pairing code
+              复制配对码
             </button>
           )}
         </div>
         {!paired && (
           <p className="remote-pair-privacy">
-            Give the QR code or pairing code only to the phone you want to authorize.
+            只将二维码或配对码交给你希望授权的手机。
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
       </section>
-      <section className="remote-relay-settings" aria-label="Relay settings">
+      <section className="remote-relay-settings" aria-label="中继设置">
         <div className="remote-relay-row">
           <div>
-            <h4>Relay service</h4>
+            <h4>中继服务</h4>
             <p className="field-help">
-              The phone and computer connect through a relay; you can use the official one or your own.
+              通过中继连接手机与电脑，可使用官方或自建服务。
             </p>
           </div>
           <div
             className="remote-relay-options"
             role="group"
-            aria-label="Relay service"
+            aria-label="中继服务"
           >
             <button
               type="button"
@@ -193,21 +193,21 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
                 setCode(null);
               }}
             >
-              Official Cage relay
+              Cage 官方中继
             </button>
             <button
               type="button"
               aria-pressed={custom}
               onClick={() => setCustom(true)}
             >
-              Self-hosted relay
+              自建中继
             </button>
           </div>
         </div>
         {custom && (
           <>
             <label>
-              Self-hosted relay address
+              自建中继地址
               <input
                 value={relay}
                 placeholder="https://relay.example.com"
@@ -219,7 +219,7 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
               />
             </label>
             <label>
-              Admin token (optional)
+              管理令牌（可选）
               <input
                 type="password"
                 autoComplete="off"
@@ -230,7 +230,7 @@ export function MobilePairSettings({ relay, savedRelay, onChange, onConfirm }) {
           </>
         )}
         {relay !== savedRelay && (
-          <small>After saving the settings, you can generate pairing codes with the new relay.</small>
+          <small>保存设置后，可使用新中继生成配对码。</small>
         )}
       </section>
     </section>

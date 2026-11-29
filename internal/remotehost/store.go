@@ -64,7 +64,7 @@ func normalizeProfile(p HostProfile) (HostProfile, error) {
 		p.Platform = "linux"
 	}
 	if p.Platform != "linux" && p.Platform != "windows" {
-		return p, failure("invalid_profile", "Choose Linux or Windows for the remote host system")
+		return p, failure("invalid_profile", "远程主机系统需要选择 Linux 或 Windows")
 	}
 	if p.Port == 0 {
 		p.Port = 22
@@ -73,22 +73,22 @@ func normalizeProfile(p HostProfile) (HostProfile, error) {
 		p.Executable = "cage"
 	}
 	if p.ID != "" && !uuidPattern.MatchString(p.ID) {
-		return p, failure("invalid_profile", "Invalid host ID.")
+		return p, failure("invalid_profile", "主机标识无效")
 	}
 	if p.Name == "" || len(p.Name) > 200 || hasControl(p.Name) {
-		return p, failure("invalid_profile", "Enter a valid host name.")
+		return p, failure("invalid_profile", "请填写有效的主机名称")
 	}
 	if p.Host == "" || len(p.Host) > 253 || (net.ParseIP(p.Host) == nil && !hostnamePattern.MatchString(p.Host)) || strings.Contains(p.Host, "..") {
-		return p, failure("invalid_profile", "Enter a host name or IP address.")
+		return p, failure("invalid_profile", "请填写主机名或 IP 地址")
 	}
 	if p.Port < 1 || p.Port > 65535 || p.User == "" || len(p.User) > 128 || hasControl(p.User) {
-		return p, failure("invalid_profile", "Invalid SSH user name or port.")
+		return p, failure("invalid_profile", "SSH 用户名或端口无效")
 	}
 	if p.Auth.Kind != "key_file" && p.Auth.Kind != "agent" {
-		return p, failure("invalid_profile", "Choose an SSH key file or the local SSH agent.")
+		return p, failure("invalid_profile", "请选择 SSH 密钥文件或本机 SSH agent")
 	}
 	if p.Auth.Kind == "key_file" && (!filepath.IsAbs(p.Auth.IdentityFile) || hasControl(p.Auth.IdentityFile)) {
-		return p, failure("invalid_profile", "The SSH key file needs an absolute local path.")
+		return p, failure("invalid_profile", "SSH 密钥文件需要使用本机绝对路径")
 	}
 	if p.Auth.Kind == "agent" {
 		p.Auth.IdentityFile = ""
@@ -103,16 +103,16 @@ func normalizeProfile(p HostProfile) (HostProfile, error) {
 		}
 	}
 	if (p.Executable != "cage" && !absolute(p.Executable)) || hasControl(p.Executable) || len(p.Executable) > 4096 {
-		return p, failure("invalid_profile", "The cloud Cage program needs an absolute path or cage.")
+		return p, failure("invalid_profile", "云端 Cage 程序需要使用绝对路径或 cage")
 	}
 	if (p.ConfigPath != "" && !absolute(p.ConfigPath)) || hasControl(p.ConfigPath) || len(p.ConfigPath) > 4096 {
-		return p, failure("invalid_profile", "The cloud configuration file needs an absolute path.")
+		return p, failure("invalid_profile", "云端配置文件需要使用绝对路径")
 	}
 	if p.HostKey != nil {
 		key := *p.HostKey
 		raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(key.Fingerprint, "SHA256:"))
 		if key.Algorithm == "" || len(key.Algorithm) > 128 || hasControl(key.Algorithm) || !strings.HasPrefix(key.Fingerprint, "SHA256:") || err != nil || len(raw) != 32 {
-			return p, failure("invalid_profile", "Invalid SSH host key fingerprint.")
+			return p, failure("invalid_profile", "SSH 主机密钥指纹无效")
 		}
 		p.HostKey = &key
 	}
@@ -125,32 +125,32 @@ func (s *Store) read() ([]HostProfile, error) {
 		if os.IsNotExist(err) {
 			return []HostProfile{}, nil
 		}
-		return nil, failure("profile_permissions", "The remote host configuration permissions are unsafe.")
+		return nil, failure("profile_permissions", "远程主机配置权限不安全")
 	}
 	f, err := os.Open(filename)
 	if err != nil {
-		return nil, failure("profile_read", "Could not read the remote host configuration.")
+		return nil, failure("profile_read", "无法读取远程主机配置")
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil || info.Size() > 1<<20 {
-		return nil, failure("profile_invalid", "The remote host configuration is too large or cannot be read.")
+		return nil, failure("profile_invalid", "远程主机配置过大或无法读取")
 	}
 	var data storedHosts
 	decoder := json.NewDecoder(io.LimitReader(f, 1<<20))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&data) != nil || data.Version != 1 || len(data.Hosts) > 100 {
-		return nil, failure("profile_invalid", "The remote host configuration is damaged. The existing file was not modified.")
+		return nil, failure("profile_invalid", "远程主机配置损坏，现有文件未修改")
 	}
 	var extra any
 	if decoder.Decode(&extra) != io.EOF {
-		return nil, failure("profile_invalid", "The remote host configuration content is invalid.")
+		return nil, failure("profile_invalid", "远程主机配置内容无效")
 	}
 	seen := map[string]bool{}
 	for i, p := range data.Hosts {
 		normalized, err := normalizeProfile(p)
 		if err != nil || p.ID == "" || seen[p.ID] {
-			return nil, failure("profile_invalid", "The remote host configuration content is invalid.")
+			return nil, failure("profile_invalid", "远程主机配置内容无效")
 		}
 		data.Hosts[i] = normalized
 		seen[p.ID] = true
@@ -163,11 +163,11 @@ func (s *Store) read() ([]HostProfile, error) {
 
 func (s *Store) write(profiles []HostProfile) error {
 	if err := host.EnsurePrivateDir(s.profile); err != nil {
-		return failure("profile_permissions", "Could not create the private remote host configuration directory.")
+		return failure("profile_permissions", "无法创建私有远程主机配置目录")
 	}
 	file, err := os.CreateTemp(s.profile, ".remote-hosts-*")
 	if err != nil {
-		return failure("profile_write", "Could not save the remote host configuration.")
+		return failure("profile_write", "无法保存远程主机配置")
 	}
 	tmp := file.Name()
 	defer os.Remove(tmp)
@@ -182,7 +182,7 @@ func (s *Store) write(profiles []HostProfile) error {
 		err = os.Rename(tmp, filepath.Join(s.profile, "remote-hosts.json"))
 	}
 	if err != nil {
-		return failure("profile_write", "The remote host configuration could not be saved. The existing file is unchanged.")
+		return failure("profile_write", "远程主机配置未能保存，现有文件保持不变")
 	}
 	return nil
 }
@@ -198,7 +198,7 @@ func (s *Store) Get(id string) (HostProfile, error) {
 			return p, nil
 		}
 	}
-	return HostProfile{}, failure("host_not_found", "The remote host configuration no longer exists.")
+	return HostProfile{}, failure("host_not_found", "远程主机配置已不存在")
 }
 func (s *Store) Upsert(profile HostProfile) (HostProfile, error) {
 	profile, err := normalizeProfile(profile)
@@ -213,7 +213,7 @@ func (s *Store) Upsert(profile HostProfile) (HostProfile, error) {
 	}
 	if profile.ID == "" {
 		if len(profiles) >= 100 {
-			return profile, failure("profile_limit", "At most 100 remote hosts can be saved.")
+			return profile, failure("profile_limit", "最多保存 100 台远程主机")
 		}
 		profile.ID = newID()
 		profiles = append(profiles, profile)
@@ -227,7 +227,7 @@ func (s *Store) Upsert(profile HostProfile) (HostProfile, error) {
 			}
 		}
 		if !found {
-			return profile, failure("host_not_found", "The remote host configuration no longer exists.")
+			return profile, failure("host_not_found", "远程主机配置已不存在")
 		}
 	}
 	return profile, s.write(profiles)
@@ -244,5 +244,5 @@ func (s *Store) Delete(id string) error {
 			return s.write(append(profiles[:i], profiles[i+1:]...))
 		}
 	}
-	return failure("host_not_found", "The remote host configuration no longer exists.")
+	return failure("host_not_found", "远程主机配置已不存在")
 }

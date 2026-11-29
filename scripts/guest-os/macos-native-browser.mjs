@@ -15,7 +15,7 @@ const data = path.join(homedir(), "Library", "Application Support", "Cage");
 const editors = new Map();
 
 async function openEditor(id, restart, launch) {
-  if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("Invalid project ID");
+  if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("项目标识无效");
   const folder = path.join(homedir(), "Cage", "Projects", id);
   let editor = editors.get(id);
   if (restart && editor) {
@@ -50,7 +50,7 @@ async function openEditor(id, restart, launch) {
         child.off("exit", failed); child.off("error", failed);
         for (const stream of [child.stdout, child.stderr]) { stream.off("data", read); stream.resume(); }
         if (address) resolve(address);
-        else { child.kill(); reject(new Error("The project editor failed to start")); }
+        else { child.kill(); reject(new Error("项目编辑器启动失败")); }
       }
       child.stdout.on("data", read); child.stderr.on("data", read);
       child.once("error", failed); child.once("exit", failed);
@@ -62,7 +62,7 @@ async function openEditor(id, restart, launch) {
     redirect: "manual", signal: AbortSignal.timeout(7000),
   });
   const cookies = login.headers.getSetCookie();
-  if (![302, 303].includes(login.status) || !cookies.length) throw new Error("Guest editor sign-in failed");
+  if (![302, 303].includes(login.status) || !cookies.length) throw new Error("客机编辑器登录失败");
   // Cookies are scoped by hostname, independently of port. Deliver the editor's
   // own cookie only to this project's localhost alias, then open its server.
   const hostname = id + ".localhost";
